@@ -176,7 +176,10 @@ public partial class SettingsView
             string executable;
             try
             {
-                executable = await Task.Run(() => StaticMappingGenerator.FindShippingExe(archiveDirectory));
+                // from the loaded game: its Binaries\Win64 next to the paks, or its Epic Games Launcher installation for [LIVE]
+                var projectName = _applicationView.CUE4Parse.Provider.ProjectName;
+                executable = await Task.Run(() => ShippingExecutableLocator.Find(archiveDirectory, projectName));
+                Log.Information("Static mapping generation reads {Executable}", executable);
             }
             catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
             {
@@ -194,8 +197,24 @@ public partial class SettingsView
                 executable = openFileDialog.FileName;
             }
 
-            var gameDisplayName = _applicationView.CUE4Parse.Provider.GameDisplayName;
-            var path = await Task.Run(() => StaticMappingGenerator.Generate(executable, mappingsDirectory, game, compression, gameDisplayName));
+            string path;
+            var binariesDirectory = Path.GetDirectoryName(executable);
+            if (UefnMappingGenerator.IsUefnInstall(binariesDirectory))
+            {
+                // Fortnite: the client executable is protected, the mapping comes from the UEFN modules installed with it
+                var generator = UefnMappingGenerator.FindGenerator() ?? throw new FileNotFoundException(
+                    $"{UefnMappingGenerator.GeneratorName} が見つかりません（fnexportAPIv2 の MappingsGenerator\\build.bat libs でビルドするか、USMAP_GENERATOR_PATH で指定してください）");
+                var build = UefnMappingGenerator.ReadBuild(binariesDirectory);
+                FLogger.Append(ELog.Information, () =>
+                    FLogger.Text($"インストール済みの {build} の UEFN モジュールからマッピングを生成しています（数分かかります）", Constants.WHITE, true));
+                path = await UefnMappingGenerator.GenerateAsync(generator, binariesDirectory, mappingsDirectory, compression);
+                executable = generator;
+            }
+            else
+            {
+                var gameDisplayName = _applicationView.CUE4Parse.Provider.GameDisplayName;
+                path = await Task.Run(() => StaticMappingGenerator.Generate(executable, mappingsDirectory, game, compression, gameDisplayName));
+            }
 
             if (ReferenceEquals(directory, UserSettings.Default.CurrentDir))
                 _applicationView.CUE4Parse.ApplyMappingFile(path);
@@ -213,7 +232,7 @@ public partial class SettingsView
             Log.Error(ex, "Failed to generate a static mapping for {ArchiveDirectory}", archiveDirectory);
             FLogger.Append(ELog.Error, () =>
             {
-                FLogger.Text("Failed to generate mapping. See: ", Constants.WHITE);
+                FLogger.Text($"Failed to generate mapping ({ex.Message}). See: ", Constants.WHITE);
                 FLogger.Link("→ link ←", Constants.MAPPING_ISSUE_LINK, true);
             });
         }

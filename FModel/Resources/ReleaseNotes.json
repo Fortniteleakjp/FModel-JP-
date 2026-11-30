@@ -1,6 +1,73 @@
 {
   "releases": [
     {
+      "version": "6.11.0.0",
+      "tag": "6.11.0.0",
+      "date": "2026-12-01",
+      "title": {
+        "en": "UE6 (ue6-main) Formats, Faster Fortnite [LIVE] and Automatic Mapping Generation",
+        "ja": "UE6（ue6-main）の新形式対応・Fortnite [LIVE] 高速化・マッピングの自動生成"
+      },
+      "changes": [
+        {
+          "type": "Added",
+          "text": {
+            "en": "Mapping generation: turn on \"Local Mapping File (drag & drop)\" in the general settings and press \"Generate Mapping\" below it. The executable is found from the loaded game without asking: the shipping executable in <Project>\\Binaries\\Win64 above the paks, or, when there is no folder (Fortnite [LIVE]), the same game in the Epic Games Launcher installations. The generated mapping is saved to the Mappings folder and loaded right away.",
+            "ja": "マッピングの生成に対応しました。設定の「一般」で「ローカルのマッピングファイル (ドラッグ＆ドロップ)」をオンにし、その下の「マッピングを生成」を押します。生成元の exe は読み込み中のゲームから自動で探すため、選ぶ必要はありません（Paks から上にたどった <プロジェクト>\\Binaries\\Win64 の Shipping 版 exe、フォルダーが無い Fortnite [LIVE] では Epic Games ランチャーのインストール情報から探します）。生成したマッピングは Mappings フォルダーに保存し、そのまま読み込みます。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "Fortnite mappings are generated from the UEFN modules installed with the game, since its client executable is protected, with fnexportAPIv2's UEFNStaticMappingsGenerator.exe. DataTable row structs missing from UEFN are filled in from the game. The mapping is of the installed build, named like ++Fortnite+Release-43.12-CL-60809112_zs.usmap.",
+            "ja": "Fortnite はクライアントの exe が保護されていて読めないため、同じフォルダーにある UEFN のモジュールから生成します（fnexportAPIv2 の UEFNStaticMappingsGenerator.exe を使用）。UEFN に無い DataTable の行構造体はゲーム本体から補完します。生成されるのはインストール済みの版で、ファイル名は ++Fortnite+Release-43.12-CL-60809112_zs.usmap の形式です。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "From upstream FModel: texture inspector, animated Paper2D flipbooks with an animated texture export format, partial Groom export (Alembic), \"Include Disabled Sections\" export option, an Open Log button, 3D viewer updates (mesh and material preview, LOD selection) and new or updated games (Monster Hunter Outlanders, Ghostwire: Tokyo, Misa Online, ARK, Arena Breakout: Infinite, Sea of Thieves, Days Gone and more).",
+            "ja": "本家 FModel の新機能を取り込みました：テクスチャインスペクター、Paper2D のフリップブックのアニメーション表示とアニメーションテクスチャの書き出し形式、Groom アセットの書き出し（Alembic、一部対応）、書き出し設定の「無効なセクションも含める」、ログを開くボタン、3D ビューアの更新（メッシュ・マテリアルのプレビュー、LOD の選択）、対応ゲームの追加・更新（Monster Hunter Outlanders、Ghostwire: Tokyo、Misa Online、ARK、Arena Breakout: Infinite、Sea of Thieves、Days Gone ほか）。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "Unreal Engine 6 (ue6-main) formats: the Zen package header with an offset table, inline bulk data stored after the export data (IoStore and pak), IoStore TOC v11 and v12 (patch containers, AES-CTR containers with encrypted TOC sections), container header v6 and v7, Nanite assembly parts, static mesh ray tracing data (opacity micromaps), optimized cooked RigLogic DNA assets and the new custom versions. The current Fortnite (43.11) still uses the previous formats, which keep working.",
+            "ja": "Unreal Engine 6（ue6-main）で変わった形式に対応しました：オフセットテーブル付きの Zen パッケージのヘッダー、エクスポートデータの後ろに置かれるインラインのバルクデータ（IoStore・pak）、IoStore TOC v11・v12（パッチ用コンテナ、TOC の一部が暗号化された AES-CTR コンテナ）、コンテナヘッダー v6・v7、Nanite のアセンブリ部品、スタティックメッシュのレイトレーシングデータ（Opacity Micromap）、RigLogic（DNA アセット）の最適化クック形式、新しいカスタムバージョン。現在の Fortnite（43.11）はまだ従来の形式で、引き続き読めます。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "JSON write-back also handles packages with the new UE6 header and inline bulk data.",
+            "ja": "JSON からの書き戻しで、UE6 の新しいヘッダー・インラインのバルクデータを持つパッケージも .uasset／.uexp にできるようにしました。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "Fortnite [LIVE] loads faster: cached chunks are read directly, so mounting takes about 2 seconds instead of 7.6 to 12.4 seconds (182 Fortnite archives, cached). Fortnite and UEFN are loaded at the same time and the UEFN manifest is cached.",
+            "ja": "Fortnite [LIVE] の読み込みを高速化しました。キャッシュ済みのチャンクを直接読むようにし、マウントが 7.6〜12.4 秒から約 2 秒になりました（キャッシュ済み・Fortnite のアーカイブ 182 個）。Fortnite と UEFN を同時に読み込み、UEFN のマニフェストはキャッシュして再利用します。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "After Fortnite [LIVE] is loaded, chunks, on-demand TOCs and old manifests the current build doesn't use are deleted in the background (chunks are kept 3 days and on-demand TOCs 14 days in case the previous build is still in use). Duplicate files an older cache migration left in .data are removed when their content is the same.",
+            "ja": "Fortnite [LIVE] の読み込み後、今のビルドで使わなくなったチャンク・オンデマンドの TOC・古いマニフェストを裏で削除します（直前のビルドを使っている場合に備え、チャンクは 3 日、オンデマンドの TOC は 14 日残します）。以前のキャッシュの移行で .data 直下に残っていた重複ファイルは、中身が同じ場合に削除します。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "\"Mapping File Path\" in the settings and the texts added by upstream FModel are now translated into Japanese.",
+            "ja": "設定の「Mapping File Path」と、本家で追加された英語の表示を日本語に訳しました。"
+          }
+        }
+      ]
+    },
+    {
       "version": "6.10.0.0",
       "tag": "6.10.0.0",
       "date": "2026-11-21",

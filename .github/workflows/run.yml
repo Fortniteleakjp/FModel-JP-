@@ -60,6 +60,33 @@ jobs:
           Write-Host "Built native DLL: $dll"
           "dll=$dll" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
+      # Fortnite のマッピング生成は、保護されたクライアント exe の代わりに UEFN のモジュールを読む fnexportAPIv2 の
+      # UEFNStaticMappingsGenerator を使う。fnexportAPIv2 が無い利用者でも使えるよう、ここでビルドして ZIP に同梱する。
+      # FModel-JP の Directory.Build.props を拾わないよう、作業フォルダの外 (RUNNER_TEMP) で clone してビルドする。
+      - name: Build Mapping Generator (fnexportAPIv2)
+        id: mapping_generator
+        shell: pwsh
+        env:
+          CUE4PARSE_SKIP_NATIVE: 'true'
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP "fnexportAPIv2"
+          $output = Join-Path $env:RUNNER_TEMP "MappingsGenerator"
+          if (Test-Path $source) { Remove-Item $source -Recurse -Force }
+          git clone --depth 1 https://github.com/Fortniteleakjp/fnexportAPIv2.git $source
+          if ($LASTEXITCODE -ne 0) { throw "Failed to clone fnexportAPIv2." }
+          $commit = (git -C $source rev-parse HEAD).Trim()
+
+          cmd /c "call `"$source\MappingsGeneratoruild.bat`" `"$output`""
+          if ($LASTEXITCODE -ne 0) { throw "MappingsGeneratoruild.bat failed." }
+
+          foreach ($name in "UEFNStaticMappingsGenerator.exe", "RowStructInferrer.exe") {
+            $file = Join-Path $output $name
+            if (-not (Test-Path $file) -or (Get-Item $file).Length -le 0) { throw "$name was not produced." }
+          }
+
+          Write-Host "Built the mapping generator from fnexportAPIv2 $commit"
+          "dir=$output" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: .NET Restore
         run: dotnet restore "./FModel/FModel.slnx" -r win-x64
 
@@ -98,6 +125,17 @@ jobs:
         run: |
           Copy-Item "${{ steps.natives.outputs.dll }}" "./FModel/bin/Publish/CUE4Parse-Natives.dll" -Force
 
+      # ZIP では FModel.exe の隣の MappingsGenerator フォルダに置く (UefnMappingGenerator.FindGenerator が探す場所)。
+      # RowStructInferrer.exe は生成器が自分のフォルダから起動する
+      - name: Bundle Mapping Generator
+        shell: pwsh
+        run: |
+          $destination = "./FModel/bin/Publish/MappingsGenerator"
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          foreach ($name in "UEFNStaticMappingsGenerator.exe", "RowStructInferrer.exe") {
+            Copy-Item (Join-Path "${{ steps.mapping_generator.outputs.dir }}" $name) (Join-Path $destination $name) -Force
+          }
+
       - name: Get App Version
         id: package_version
         uses: kzrnm/get-net-sdk-project-versions-action@v2
@@ -127,6 +165,11 @@ jobs:
           Write-Host ("ZIP entries:`n" + ($entries -join "`n"))
           if ($entries -notcontains "FModel.exe") {
             throw "FModel.exe must be at the root of the ZIP."
+          }
+          foreach ($name in "MappingsGenerator/UEFNStaticMappingsGenerator.exe", "MappingsGenerator/RowStructInferrer.exe") {
+            if ($entries -notcontains $name) {
+              throw "$name must be in the ZIP."
+            }
           }
 
       - name: Prepare Release Notes

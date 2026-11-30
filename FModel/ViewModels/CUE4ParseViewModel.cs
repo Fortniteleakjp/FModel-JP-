@@ -233,19 +233,21 @@ public partial class CUE4ParseViewModel : ViewModel
                             }
 
                             var manifestOptions = CreateFortniteLiveManifestOptions();
+                            var chunkCache = new ManifestChunkCache(CacheManager.ChunksDirectory);
+                            var onDemandUtocs = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
 
                             var startTs = Stopwatch.GetTimestamp();
 
                             // The UEFN manifest is served by a different endpoint and is unrelated to the Fortnite
-                            // one, so fetch it while the (far larger) Fortnite manifest is downloaded, parsed and
-                            // its archives are registered. It gets its own options instance because a manifest keeps
-                            // using them to stream chunks long after parsing.
-                            var uefnManifestTask = Task.Run(async () =>
+                            // one, so fetch it and register its archives while the (far larger) Fortnite manifest is
+                            // downloaded, parsed and registered. It gets its own options instance because a manifest
+                            // keeps using them to stream chunks long after parsing.
+                            var uefnTask = Task.Run(async () =>
                             {
-                                var manifests = await _apiEndpointView.DillyApi.GetManifestsAsync(cancellationToken).ConfigureAwait(false);
-                                var downloadUrl = manifests.First(x => x.AppName == "Fortnite_Studio").DownloadUrl;
-                                var manifestBytes = await _chunkClient.GetByteArrayAsync(downloadUrl, cancellationToken).ConfigureAwait(false);
-                                return FBuildPatchAppManifest.Deserialize(manifestBytes, CreateFortniteLiveManifestOptions());
+                                var uefn = await LoadUefnManifestAsync(cancellationToken).ConfigureAwait(false);
+                                var uefnStartTs = Stopwatch.GetTimestamp();
+                                RegisterFortniteLiveArchives(p, uefn, chunkCache, onDemandUtocs, cancellationToken);
+                                return (Manifest: uefn, Ready: Stopwatch.GetElapsedTime(startTs), Register: Stopwatch.GetElapsedTime(uefnStartTs));
                             }, cancellationToken);
 
                             FBuildPatchAppManifest manifest;
@@ -261,44 +263,47 @@ public partial class CUE4ParseViewModel : ViewModel
                             catch (HttpRequestException ex)
                             {
                                 Log.Error("Failed to download manifest ({ManifestUri})", ex.Data["ManifestUri"]?.ToString() ?? "");
-                                ObserveFaultedTask(uefnManifestTask);
+                                ObserveFaultedTask(uefnTask);
                                 throw;
                             }
                             catch
                             {
-                                ObserveFaultedTask(uefnManifestTask);
+                                ObserveFaultedTask(uefnTask);
                                 throw;
                             }
 
                             var manifestTs = Stopwatch.GetElapsedTime(startTs);
 
-                            if (manifest.TryFindFile("Cloud/IoStoreOnDemand.ini", out var ioStoreOnDemandFile))
-                            {
-                                IoStoreOnDemand.Read(new StreamReader(ioStoreOnDemandFile.GetStream()));
-                            }
-
                             try
                             {
-                                RegisterFortniteLiveArchives(p, manifest, cancellationToken);
+                                if (manifest.TryFindFile("Cloud/IoStoreOnDemand.ini", out var ioStoreOnDemandFile))
+                                {
+                                    using var iniStream = new ManifestChunkStream(ioStoreOnDemandFile, chunkCache);
+                                    IoStoreOnDemand.Read(new StreamReader(iniStream));
+                                }
+
+                                RegisterFortniteLiveArchives(p, manifest, chunkCache, onDemandUtocs, cancellationToken);
                             }
                             catch
                             {
-                                ObserveFaultedTask(uefnManifestTask);
+                                ObserveFaultedTask(uefnTask);
                                 throw;
                             }
 
                             var archivesTs = Stopwatch.GetElapsedTime(startTs);
 
-                            var uefnManifest = uefnManifestTask.GetAwaiter().GetResult();
-                            RegisterFortniteLiveArchives(p, uefnManifest, cancellationToken);
+                            var uefn = uefnTask.GetAwaiter().GetResult();
 
                             var elapsedTime = Stopwatch.GetElapsedTime(startTs);
                             Log.Information(
-                                "Fortnite [LIVE] timings: manifest {Manifest:F1}ms, archives {Archives:F1}ms, UEFN {Uefn:F1}ms, total {Total:F1}ms",
+                                "Fortnite [LIVE] timings: manifest {Manifest:F1}ms, archives {Archives:F1}ms, UEFN registered {UefnRegister:F1}ms (ready at {UefnReady:F1}ms), total {Total:F1}ms | chunk cache hits {Hits}, misses {Misses}",
                                 manifestTs.TotalMilliseconds, (archivesTs - manifestTs).TotalMilliseconds,
-                                (elapsedTime - archivesTs).TotalMilliseconds, elapsedTime.TotalMilliseconds);
+                                uefn.Register.TotalMilliseconds, uefn.Ready.TotalMilliseconds, elapsedTime.TotalMilliseconds,
+                                chunkCache.Hits, chunkCache.Misses);
                             FLogger.Append(ELog.Information, () =>
                                 FLogger.Text($"Fortnite [LIVE] has been loaded successfully in {elapsedTime.TotalMilliseconds:F1}ms", Constants.WHITE, true));
+
+                            CacheManager.PruneLiveCacheInBackground(chunkCache, [manifest, uefn.Manifest], onDemandUtocs.Keys.ToArray());
                             break;
                         }
                         case "ValorantLive":
@@ -361,8 +366,63 @@ public partial class CUE4ParseViewModel : ViewModel
         => task.ContinueWith(static t => Log.Debug(t.Exception, "Background manifest task failed"),
             TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
 
+    /// <summary>
+    /// UEFN (Fortnite_Studio) のマニフェスト。URL のファイル名がマニフェスト ID（内容ごとに固有）なので、
+    /// それをキーにキャッシュして同じビルドなら毎回のダウンロード（約2.6MB）を省く
+    /// </summary>
+    private async Task<FBuildPatchAppManifest> LoadUefnManifestAsync(CancellationToken cancellationToken)
+    {
+        var manifests = await _apiEndpointView.DillyApi.GetManifestsAsync(cancellationToken).ConfigureAwait(false);
+        var downloadUrl = manifests.First(x => x.AppName == "Fortnite_Studio").DownloadUrl;
+
+        string cachePath = null;
+        if (Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri))
+        {
+            var fileName = Path.GetFileName(uri.AbsolutePath);
+            if (fileName.Length > 20 && fileName.EndsWith(".manifest", StringComparison.OrdinalIgnoreCase) &&
+                fileName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
+                cachePath = Path.Combine(CacheManager.ManifestsDirectory, fileName);
+        }
+
+        if (cachePath is not null && File.Exists(cachePath))
+        {
+            try
+            {
+                var cached = await File.ReadAllBytesAsync(cachePath, cancellationToken).ConfigureAwait(false);
+                var manifest = FBuildPatchAppManifest.Deserialize(cached, CreateFortniteLiveManifestOptions());
+                try { File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow); } // キャッシュ整理で「使用中」と分かるように
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* 整理で消えても次回取り直すだけ */ }
+                return manifest;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                Log.Warning(e, "Cached UEFN manifest '{CachePath}' could not be used, downloading it again", cachePath);
+            }
+        }
+
+        var manifestBytes = await _chunkClient.GetByteArrayAsync(downloadUrl, cancellationToken).ConfigureAwait(false);
+        var result = FBuildPatchAppManifest.Deserialize(manifestBytes, CreateFortniteLiveManifestOptions());
+
+        if (cachePath is not null)
+        {
+            var tempPath = cachePath + ".tmp";
+            try
+            {
+                await File.WriteAllBytesAsync(tempPath, manifestBytes, cancellationToken).ConfigureAwait(false);
+                File.Move(tempPath, cachePath, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Warning(e, "Could not cache the UEFN manifest to '{CachePath}'", cachePath);
+                try { File.Delete(tempPath); } catch { /* 片付けられなくても次回上書きされる */ }
+            }
+        }
+
+        return result;
+    }
+
     private void RegisterFortniteLiveArchives(StreamedFileProvider provider, FBuildPatchAppManifest manifest,
-        CancellationToken cancellationToken)
+        ManifestChunkCache chunkCache, ConcurrentDictionary<string, byte> onDemandUtocs, CancellationToken cancellationToken)
     {
         var archiveFiles = manifest.Files.Where(x =>
             _fnLiveRegex.IsMatch(x.FileName) &&
@@ -370,8 +430,9 @@ public partial class CUE4ParseViewModel : ViewModel
              x.FileName.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase) ||
              x.FileName.EndsWith(".uondemandtoc", StringComparison.OrdinalIgnoreCase))).ToList();
 
-        // Registering an archive is dominated by waiting on BuildPatch chunk downloads rather than by CPU work,
-        // so allow more concurrency than the default degree of parallelism (the core count).
+        // Archives are read through ManifestChunkStream: cached chunks are read synchronously from open handles
+        // (no thread-pool hop per read), and missing chunks of one read are downloaded in parallel. Registering is
+        // still mostly waiting on those downloads on a fresh build, so allow more concurrency than the core count.
         var parallelOptions = new ParallelOptions
         {
             CancellationToken = cancellationToken,
@@ -381,19 +442,17 @@ public partial class CUE4ParseViewModel : ViewModel
         Parallel.ForEach(archiveFiles.Where(x => !x.FileName.EndsWith(".uondemandtoc", StringComparison.OrdinalIgnoreCase)),
             parallelOptions, fileManifest =>
             {
-                provider.RegisterVfs(fileManifest.FileName, [fileManifest.GetStream()],
-                    it => new FRandomAccessStreamArchive(it, manifest.FindFile(it)!.GetStream(), provider.Versions));
+                provider.RegisterVfs(fileManifest.FileName, [new ManifestChunkStream(fileManifest, chunkCache)],
+                    it => new FRandomAccessStreamArchive(it, new ManifestChunkStream(manifest.FindFile(it)!, chunkCache), provider.Versions));
             });
 
-        // V2 on-demand TOCs are large and span many BuildPatch chunks. Reading them through CUE4Parse's synchronous
-        // archive interface downloads those chunks one at a time. Materialize each TOC through EpicManifestParser's
-        // parallel path first, then register it normally so the on-demand containers remain available.
+        // V2 on-demand TOCs are large and span many BuildPatch chunks. Read each one whole (missing chunks are fetched
+        // in parallel) and register it from memory so the on-demand containers remain available.
         var onDemandTocs = archiveFiles
             .Where(x => x.FileName.EndsWith(".uondemandtoc", StringComparison.OrdinalIgnoreCase)).ToList();
         if (onDemandTocs.Count == 0)
             return;
 
-        // Each TOC already downloads its own chunks in parallel, so only overlap a couple of them at a time.
         var tocParallelOptions = new ParallelOptions
         {
             CancellationToken = cancellationToken,
@@ -402,10 +461,16 @@ public partial class CUE4ParseViewModel : ViewModel
 
         Parallel.ForEach(onDemandTocs, tocParallelOptions, fileManifest =>
         {
-            using var stream = fileManifest.GetStream();
-            var data = stream.SaveBytesAsync(8, cancellationToken).GetAwaiter().GetResult();
+            byte[] data;
+            using (var stream = new ManifestChunkStream(fileManifest, chunkCache))
+                data = stream.ReadAllBytes();
+
             using var archive = new FByteArchive(fileManifest.FileName, data, provider.Versions);
-            provider.RegisterVfs(new IoChunkToc(archive));
+            var chunkToc = new IoChunkToc(archive);
+            // the container .utoc files CUE4Parse caches for this TOC, kept when the chunk cache is pruned
+            foreach (var container in chunkToc.OnDemandToc.Containers)
+                onDemandUtocs.TryAdd($"{container.UTocHash.ToString().ToLowerInvariant()}.utoc", 0);
+            provider.RegisterVfs(chunkToc);
         });
     }
 
