@@ -89,6 +89,10 @@ public class MenuCommand : ViewModelCommand<ApplicationViewModel>
             case "ToolBox_Clear_Logs":
                 FLogger.ClearLogs();
                 break;
+            case "ToolBox_Open_Log":
+                if (App.Current is App app && File.Exists(app.LogFilePath))
+                    Process.Start(new ProcessStartInfo { FileName = app.LogFilePath, UseShellExecute = true });
+                break;
             case "ToolBox_Open_Output_Directory":
                 OpenDirectorySafe(UserSettings.Default.OutputDirectory, "Output");
                 break;

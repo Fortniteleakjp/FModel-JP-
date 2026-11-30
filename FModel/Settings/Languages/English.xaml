@@ -56,6 +56,7 @@
     <system:String x:Key="UI_Clear">Clear</system:String>
     <system:String x:Key="UI_ClearAthenaQueue">Clear Queue</system:String>
     <system:String x:Key="UI_ClearLogs">Clear Logs</system:String>
+    <system:String x:Key="UI_OpenLog">Open Log</system:String>
     <system:String x:Key="UI_ClearQueue">Clear Queue</system:String>
     <system:String x:Key="UI_ClearSearchFilter">Clear Search Filter</system:String>
     <system:String x:Key="UI_Close">Close</system:String>
@@ -76,6 +77,9 @@
     <system:String x:Key="UI_Copy">Copy</system:String>
     <system:String x:Key="UI_CopyDirectoryPath">Copy Directory Path</system:String>
     <system:String x:Key="UI_CopyImage">Copy Image</system:String>
+    <system:String x:Key="UI_OpenInTextureInspector">Open in Texture Inspector</system:String>
+    <system:String x:Key="UI_PreviousImage">Previous image</system:String>
+    <system:String x:Key="UI_NextImage">Next image</system:String>
     <system:String x:Key="UI_CopyPath">Copy Path</system:String>
     <system:String x:Key="UI_CopyStringBytesDirectlyToOutput">Copy string bytes directly to output</system:String>
     <system:String x:Key="UI_CosmeticShopIcon">Cosmetic Shop Icon</system:String>
@@ -130,6 +134,10 @@
     <system:String x:Key="UI_ExportLogs">Export Logs</system:String>
     <system:String x:Key="UI_ExportModels">Export Models</system:String>
     <system:String x:Key="UI_ExportMorphTargets">Export Morph Targets</system:String>
+    <system:String x:Key="UI_IncludeDisabledSections">Include Disabled Sections</system:String>
+    <system:String x:Key="UI_IncludeDisabledSectionsWarning">It is not recommended to enable this option, unless you need sections not rendered in-game.</system:String>
+    <system:String x:Key="UI_AnimatedTextureFormat">Animated Texture Format</system:String>
+    <system:String x:Key="UI_AnimatedTextureFormatAutoTooltip">Uses the same format you have selected for normal textures (if given format supports animation).</system:String>
     <system:String x:Key="UI_ExportOptions">Export Options</system:String>
     <system:String x:Key="UI_ExportProperties">Export Properties</system:String>
     <system:String x:Key="UI_ExportRawData">Export Raw Data</system:String>
@@ -211,6 +219,9 @@
     <system:String x:Key="UI_ManageAthenaQueue">Manage Athena Queue</system:String>
     <system:String x:Key="UI_Mapping">Mapping</system:String>
     <system:String x:Key="UI_MappingFilePath">Mapping File Path</system:String>
+    <system:String x:Key="UI_MappingGenerationCompression">Mapping Generation Compression</system:String>
+    <system:String x:Key="UI_GenerateMapping">Generate Mapping</system:String>
+    <system:String x:Key="UI_SelectShippingExecutable">Select Unreal Engine shipping executable (.exe)</system:String>
     <system:String x:Key="UI_MappingFileWillBeAppliedImmediately">Mapping file will be applied immediately</system:String>
     <system:String x:Key="UI_MarginBetweenImages">Margin Between Images</system:String>
     <system:String x:Key="UI_MatchCase">Match Case</system:String>

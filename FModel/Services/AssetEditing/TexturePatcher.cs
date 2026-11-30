@@ -140,8 +140,14 @@ public static class TexturePatcher
         byte[] file = null;
         if (package.Model != null && extension is ".uasset" or ".umap")
         {
+            // UE6: inline payloads follow the export data of the zen chunk
+            if (package.ZenInlineBulkDataOffset >= 0 && package.Model.InlineBulkData != null && position >= package.ZenInlineBulkDataOffset)
+            {
+                file = package.Model.InlineBulkData;
+                position -= package.ZenInlineBulkDataOffset;
+            }
             // inline in the IoStore package: find the export it belongs to
-            for (var i = 0; i < package.Model.Exports.Count; i++)
+            else for (var i = 0; i < package.Model.Exports.Count; i++)
             {
                 var start = package.ZenExportOffsets[i];
                 var data = package.Model.Exports[i].Data;

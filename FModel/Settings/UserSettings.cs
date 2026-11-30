@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Input;
+using CUE4Parse.MappingsProvider.Usmap;
 using CUE4Parse.UE4.Assets.Exports.Material;
 using CUE4Parse.UE4.Versions;
 using CUE4Parse_Conversion.Options;
@@ -235,7 +236,9 @@ public sealed class UserSettings : ViewModel
             Default.SocketExportFormat,
             Default.CompressionFormat,
             Default.PngCompressionLevel,
-            Default.TgaRleCompression
+            Default.TgaRleCompression,
+            Default.IncludeDisabledMeshSections,
+            Default.AnimatedTextureExportFormat
         );
     }
 
@@ -376,6 +379,11 @@ public sealed class UserSettings : ViewModel
         get => _pakSignatureTemplate;
         set => SetProperty(ref _pakSignatureTemplate, value);
     }
+    [JsonIgnore] public string ExportsDirectory => Path.Combine(OutputDirectory, "Exports");
+    [JsonIgnore] public string BackupsDirectory => Path.Combine(OutputDirectory, "Backups");
+    [JsonIgnore] public string LogsDirectory => Path.Combine(OutputDirectory, "Logs");
+    [JsonIgnore] public string MappingsDirectory => Path.Combine(OutputDirectory, "Mappings");
+    [JsonIgnore] public string CacheDirectory => Path.Combine(OutputDirectory, ".data");
 
     private string _rawDataDirectory;
     public string RawDataDirectory
@@ -431,6 +439,16 @@ public sealed class UserSettings : ViewModel
     {
         get => _lastOpenedSettingTab;
         set => SetProperty(ref _lastOpenedSettingTab, value);
+    }
+
+    // Without Oodle
+    private EUsmapCompressionMethod _mappingCompression = EUsmapCompressionMethod.ZStandard;
+    public EUsmapCompressionMethod MappingCompression
+    {
+        get => _mappingCompression;
+        set => SetProperty(ref _mappingCompression, value is not (EUsmapCompressionMethod.Oodle or EUsmapCompressionMethod.Unknown) && Enum.IsDefined(value)
+            ? value
+            : EUsmapCompressionMethod.ZStandard);
     }
 
     private bool _isLoggerExpanded = true;
@@ -851,6 +869,13 @@ public sealed class UserSettings : ViewModel
         set => SetProperty(ref _naniteMeshExportFormat, value);
     }
 
+    private bool _includeDisabledMeshSections;
+    public bool IncludeDisabledMeshSections
+    {
+        get => _includeDisabledMeshSections;
+        set => SetProperty(ref _includeDisabledMeshSections, value);
+    }
+
     private EMeshQuality _meshQuality = EMeshQuality.Highest;
     public EMeshQuality MeshQuality
     {
@@ -858,7 +883,7 @@ public sealed class UserSettings : ViewModel
         set => SetProperty(ref _meshQuality, value);
     }
 
-    private EMaterialDepth _materialExportFormat = EMaterialDepth.TopLayerOnly;
+    private EMaterialDepth _materialExportFormat = EMaterialDepth.AllLayers;
     public EMaterialDepth MaterialExportFormat
     {
         get => _materialExportFormat;
@@ -870,6 +895,13 @@ public sealed class UserSettings : ViewModel
     {
         get => _textureExportFormat;
         set => SetProperty(ref _textureExportFormat, value);
+    }
+
+    private EAnimatedTextureFormat _animatedTextureExportFormat = EAnimatedTextureFormat.Png;
+    public EAnimatedTextureFormat AnimatedTextureExportFormat
+    {
+        get => _animatedTextureExportFormat;
+        set => SetProperty(ref _animatedTextureExportFormat, value);
     }
 
     private int _textureQuality = 100;

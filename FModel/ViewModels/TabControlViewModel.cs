@@ -7,9 +7,11 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using CUE4Parse_Conversion.Options;
 using CUE4Parse.FileProvider.Objects;
+using CUE4Parse.UE4.Assets.Exports.Paper2D;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.Utils;
 using CUE4Parse_Conversion.Textures;
+using CUE4Parse_Conversion.Textures.Paper2D;
 using FModel.Extensions;
 using FModel.Framework;
 using FModel.Services;
@@ -25,14 +27,17 @@ namespace FModel.ViewModels;
 
 public class TabImage : ViewModel
 {
+    private readonly string _name;
+    private readonly object _source;
+
+    public string Name => _name;
     public string ExportName { get; set; }
 
-    private readonly string _baseName;
     private byte[] _imageBuffer;
     private Func<byte[]> _encodeImageBuffer;
 
     /// <summary>
-    /// the file written when the image is saved or copied, encoded on first use
+    /// the file written when the image is saved or copied, png/jpg are encoded on first use
     /// most images are only looked at, encoding them up front was the slowest part of opening a texture
     /// </summary>
     public byte[] ImageBuffer
@@ -96,18 +101,61 @@ public class TabImage : ViewModel
         return hash;
     }
 
-    public TabImage(string name, bool rnn, SKBitmap img)
+    public ImageAnimation.Frame[] AnimationFrames { get; }
+    public bool CanDisableAlpha => AnimationFrames == null;
+
+    public EPixelFormat? TextureFormat { get; }
+    public int? MipCount { get; }
+    public CTexture InspectorTexture => TextureFormat.HasValue ? _source as CTexture : null;
+    public bool HasTexture => InspectorTexture != null;
+
+    public TabImage(string name, CFlipbook flipbook)
     {
-        ExportName = _baseName = name;
-        RenderNearestNeighbor = rnn;
-        SetImage(img);
+        _name = name;
+        _source = flipbook;
+        RenderNearestNeighbor = true;
+        Encode(UserSettings.GetExportOptions());
+        AnimationFrames = ImageAnimation.CreateFrames(flipbook);
+        Image = ImageAnimation.CreateSource(AnimationFrames);
     }
 
-    public TabImage(string name, bool rnn, CTexture img)
+    public TabImage(string name, bool rnn, SKBitmap img)
     {
-        ExportName = _baseName = name;
+        _name = name;
+        _source = img;
         RenderNearestNeighbor = rnn;
         SetImage(img);
+        Encode(UserSettings.GetExportOptions());
+    }
+
+    public TabImage(string name, bool rnn, CTexture img, UTexture sourceTexture = null)
+    {
+        _name = name;
+        _source = img;
+        if (img != null && sourceTexture != null)
+        {
+            TextureFormat = sourceTexture.Format == EPixelFormat.PF_Unknown ? img.PixelFormat : sourceTexture.Format;
+
+            var platformData = sourceTexture.PlatformData;
+            var mipCount = platformData.Mips.Length;
+            if (platformData is { FirstMipToSerialize: >= 0, VTData: { } virtualTexture } && virtualTexture.IsInitialized())
+                mipCount = (int) virtualTexture.NumMips;
+
+            if (mipCount > 1)
+                MipCount = mipCount;
+        }
+        RenderNearestNeighbor = rnn;
+        SetImage(img?.ToSkBitmap());
+        Encode(UserSettings.GetExportOptions());
+    }
+
+    public TabImage(string exportName, byte[] data, SKBitmap preview)
+    {
+        _name = Path.GetFileNameWithoutExtension(exportName);
+        _source = data;
+        ExportName = exportName;
+        ImageBuffer = data;
+        SetImage(preview);
     }
 
     private BitmapSource _image;
@@ -116,7 +164,9 @@ public class TabImage : ViewModel
         get => _image;
         set
         {
-            if (_image == value) return;
+            if (_image == value)
+                return;
+
             SetProperty(ref _image, value);
         }
     }
@@ -134,6 +184,9 @@ public class TabImage : ViewModel
         get => _noAlpha;
         set
         {
+            if (!CanDisableAlpha)
+                return;
+
             SetProperty(ref _noAlpha, value);
             ResetImage();
         }
@@ -149,46 +202,54 @@ public class TabImage : ViewModel
         }
 
         _bmp = bitmap;
-        EncodeLater(bitmap, NoAlpha);
+        // straight from the pixels, encoding to png and decoding it back was the costly part
         Image = bitmap.ToBitmapSource(NoAlpha);
     }
 
-    private void SetImage(CTexture texture)
+    public void Encode(ExportOptions options)
     {
-        if (texture is null)
+        string ext;
+        switch (_source)
         {
-            ImageBuffer = null;
-            Image = null;
+            case byte[] data:
+                ImageBuffer = data;
+                return;
+            case CFlipbook flipbook:
+                ImageBuffer = flipbook.Encode(options, out ext);
+                ExportName = _name + "." + ext;
+                return;
+            case CTexture or SKBitmap:
+                break;
+            default:
+                return;
+        }
+
+        var isHdr = _source is CTexture { PixelFormat: var pixelFormat } && options.ExportHdrTexturesAsHdr && PixelFormatUtils.IsHDR(pixelFormat);
+        if (!isHdr && options.TextureFormat is ETextureFormat.Png or ETextureFormat.Jpeg)
+        {
+            // the extension is known up front, the encoding can wait until the image is saved or copied
+            ExportName = _name + (options.TextureFormat == ETextureFormat.Jpeg ? ".jpg" : ".png");
+            _imageBuffer = null;
+            _encodeImageBuffer = () => ToTexture().Encode(options, out _);
             return;
         }
 
-        _bmp = texture.ToSkBitmap();
-        var format = UserSettings.Default.TextureExportFormat;
-        if (PixelFormatUtils.IsHDR(texture.PixelFormat) || (format != ETextureFormat.Jpeg && format != ETextureFormat.Png))
-        {
-            // the extension depends on what the encoder picks, this one can't wait
-            ImageBuffer = texture.Encode(UserSettings.GetExportOptions(), out var ext);
-            ExportName = $"{_baseName}.{ext}";
-        }
-        else
-        {
-            EncodeLater(_bmp, NoAlpha || format == ETextureFormat.Jpeg);
-        }
-
-        Image = _bmp.ToBitmapSource(NoAlpha);
+        ImageBuffer = ToTexture().Encode(options, out ext);
+        ExportName = _name + "." + ext;
     }
 
-    /// <param name="jpeg">the data now matches the extension, a jpg export used to hold png data</param>
-    private void EncodeLater(SKBitmap bitmap, bool jpeg)
+    private CTexture ToTexture()
     {
-        // the base name, switching the alpha channel used to stack the extensions ("name.png.jpg")
-        ExportName = _baseName + (jpeg ? ".jpg" : ".png");
-        _imageBuffer = null;
-        _encodeImageBuffer = () =>
-        {
-            using var data = bitmap.Encode(jpeg ? SKEncodedImageFormat.Jpeg : SKEncodedImageFormat.Png, 100);
-            return data?.ToArray();
-        };
+        if (_source is CTexture texture)
+            return texture;
+
+        var source = (SKBitmap) _source;
+        using var bitmap = new SKBitmap(new SKImageInfo(source.Width, source.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+        using var pixels = source.PeekPixels();
+        if (!pixels.ReadPixels(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes))
+            throw new InvalidOperationException("Failed to read image pixels for export.");
+
+        return new CTexture(bitmap.Width, bitmap.Height, EPixelFormat.PF_R8G8B8A8, bitmap.Bytes);
     }
 
     private SKBitmap _bmp;
@@ -427,7 +488,9 @@ public class TabItem : ViewModel
         get => _highlighter;
         set
         {
-            if (_highlighter == value) return;
+            if (_highlighter == value)
+                return;
+
             SetProperty(ref _highlighter, value);
         }
     }
@@ -438,10 +501,12 @@ public class TabItem : ViewModel
         get => _selectedImage;
         set
         {
-            if (_selectedImage == value) return;
+            if (_selectedImage == value)
+                return;
+
             SetProperty(ref _selectedImage, value);
-            RaisePropertyChanged("HasImage");
-            RaisePropertyChanged("Page");
+            RaisePropertyChanged(nameof(HasImage));
+            RaisePropertyChanged(nameof(Page));
         }
     }
 
@@ -497,7 +562,7 @@ public class TabItem : ViewModel
     public TabItem(GameFile entry)
     {
         Entry = entry;
-        _images = new ObservableCollection<TabImage>();
+        _images = [];
     }
 
     public TabItem(GameFile entry, string parentExportType) : this(entry)
@@ -522,11 +587,29 @@ public class TabItem : ViewModel
         {
             _images.Clear();
             SelectedImage = null;
-            RaisePropertyChanged("HasMultipleImages");
+            RaisePropertyChanged(nameof(HasMultipleImages));
 
             Document ??= new TextDocument();
             Document.Text = string.Empty;
         });
+    }
+
+    public void AddImage(UPaperSprite sprite, bool save, bool updateUi)
+    {
+        var decoded = sprite.Decode(UserSettings.GetExportOptions());
+        if (decoded == null)
+            return;
+
+        AddImage(sprite.Name, true, decoded, save, updateUi);
+    }
+
+    public void AddImage(UPaperFlipbook flipbook, bool save, bool updateUi)
+    {
+        var decoded = flipbook.Decode(UserSettings.GetExportOptions());
+        if (decoded == null)
+            return;
+
+        AddImage(new TabImage(flipbook.Name, decoded), save, updateUi);
     }
 
     public void AddImage(UTexture texture, bool save, bool updateUi)
@@ -547,7 +630,7 @@ public class TabItem : ViewModel
             }
         }
 
-        AddImage(texture.Name, texture.RenderNearestNeighbor, img, save, updateUi, appendLayerNumber);
+        AddImage(texture.Name, texture.RenderNearestNeighbor, img, save, updateUi, appendLayerNumber, texture);
     }
 
     public void AddImage(string name, bool rnn, SKBitmap[] img, bool save, bool updateUi, bool appendLayerNumber = false)
@@ -558,41 +641,37 @@ public class TabItem : ViewModel
         }
     }
 
-    public void AddImage(string name, bool rnn, CTexture[] img, bool save, bool updateUi, bool appendLayerNumber = false)
+    public void AddImage(string name, bool rnn, CTexture[] img, bool save, bool updateUi, bool appendLayerNumber = false, UTexture sourceTexture = null)
     {
         for (var i = 0; i < img.Length; i++)
         {
-            AddImage($"{name}{(appendLayerNumber ? $"_{i}" : "")}", rnn, img[i], save, updateUi);
+            var layerName = appendLayerNumber ? $"{name}_{i}" : name;
+            AddImage(new TabImage(layerName, rnn, img[i], sourceTexture), save, updateUi);
         }
     }
 
     public void AddImage(string name, bool rnn, CTexture img, bool save, bool updateUi)
-    {
-        Application.Current.Dispatcher.Invoke(() =>
-        {
-            var t = new TabImage(name, rnn, img);
-            if (save) SaveImage(t, updateUi);
-            if (!updateUi) return;
-
-            _images.Add(t);
-            SelectedImage ??= t;
-            RaisePropertyChanged("Page");
-            RaisePropertyChanged("HasMultipleImages");
-        });
-    }
+        => AddImage(new TabImage(name, rnn, img), save, updateUi);
 
     public void AddImage(string name, bool rnn, SKBitmap img, bool save, bool updateUi)
+        => AddImage(new TabImage(name, rnn, img), save, updateUi);
+
+    public void AddImage(string exportName, byte[] data, SKBitmap preview, bool save, bool updateUi)
+        => AddImage(new TabImage(exportName, data, preview), save, updateUi);
+
+    private void AddImage(TabImage image, bool save, bool updateUi)
     {
         Application.Current.Dispatcher.Invoke(() =>
         {
-            var t = new TabImage(name, rnn, img);
-            if (save) SaveImage(t, updateUi);
-            if (!updateUi) return;
+            if (save)
+                SaveImage(image, updateUi);
+            if (!updateUi)
+                return;
 
-            _images.Add(t);
-            SelectedImage ??= t;
-            RaisePropertyChanged("Page");
-            RaisePropertyChanged("HasMultipleImages");
+            _images.Add(image);
+            SelectedImage ??= image;
+            RaisePropertyChanged(nameof(Page));
+            RaisePropertyChanged(nameof(HasMultipleImages));
         });
     }
 
@@ -607,15 +686,18 @@ public class TabItem : ViewModel
             Document.Text = text;
             Document.UndoStack.ClearAll();
 
-            if (save) SaveProperty(updateUi);
+            if (save)
+                SaveProperty(updateUi);
         });
     }
 
     public void SaveImage() => SaveImage(SelectedImage, true);
     private void SaveImage(TabImage image, bool updateUi)
     {
-        if (image is null) return;
+        if (image is null)
+            return;
 
+        image.Encode(UserSettings.GetExportOptions());
         var path = Path.Combine(UserSettings.Default.TextureDirectory, UserSettings.Default.KeepDirectoryStructure ? Entry.Directory : "", image.ExportName).Replace('\\', '/');
 
         Directory.CreateDirectory(path.SubstringBeforeLast('/'));
@@ -631,7 +713,9 @@ public class TabItem : ViewModel
 
     private void SaveImage(TabImage image, string path)
     {
-        if (image.ImageBuffer is null)  return;
+        if (image.ImageBuffer is null)
+            return;
+
         using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
         fs.Write(image.ImageBuffer, 0, image.ImageBuffer.Length);
     }
@@ -718,7 +802,9 @@ public class TabControlViewModel : ViewModel
             return;
         }
 
-        if (!CanAddTabs) return;
+        if (!CanAddTabs)
+            return;
+
         Application.Current.Dispatcher.Invoke(() =>
         {
             _tabItems.Add(new TabItem(entry));

@@ -191,7 +191,9 @@ public static class EditedAssetWriter
 
         if (package.Model != null)
         {
-            header = LegacyPackageModel.FromUAsset(asset, data).Write(UAssetApiSupport.ToEngineVersion(provider.Versions.Game),
+            var model = LegacyPackageModel.FromUAsset(asset, data);
+            model.InlineBulkData = package.Model.InlineBulkData; // UAssetAPI never saw them
+            header = model.Write(UAssetApiSupport.ToEngineVersion(provider.Versions.Game),
                 provider.Versions.Game >= CUE4Parse.UE4.Versions.EGame.GAME_UE5_8, out exports);
         }
         else
@@ -227,6 +229,8 @@ public static class EditedAssetWriter
         /// IoStore only: where each export's data starts in the original zen package, positions CUE4Parse reports are relative to it
         /// </summary>
         public int[] ZenExportOffsets { get; init; }
+        /// <summary>UE6 zen packages: where the inline bulk data payloads (<see cref="LegacyPackageModel.InlineBulkData"/>) start in the chunk, -1 otherwise</summary>
+        public long ZenInlineBulkDataOffset { get; init; } = -1;
     }
 
     private static SourcePackage LoadSource(IFileProvider provider, GameFile entry, IPackage source, AssetEditReport report)

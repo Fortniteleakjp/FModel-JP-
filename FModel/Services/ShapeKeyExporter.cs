@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CUE4Parse.UE4.Assets.Exports.Component;
 using CUE4Parse.FileProvider;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Animation;
@@ -314,7 +315,7 @@ public static class ShapeKeyExporter
     /// </summary>
     public static bool HasExpressions(IFileProvider provider, USkinnedAsset mesh)
     {
-        if (mesh.AssetUserData?.Any(data => data.ResolvedObject?.Class?.Name.Text.Contains("DNA", StringComparison.OrdinalIgnoreCase) == true) == true)
+        if ((mesh as IAssetUserData)?.AssetUserData?.Any(data => data?.ResolvedObject?.Class?.Name.Text.Contains("DNA", StringComparison.OrdinalIgnoreCase) == true) == true)
             return true;
         if (mesh.Properties.Any(p => p.Name.Text == "PostProcessAnimBlueprint" && p.Tag?.GenericValue is FPackageIndex { IsNull: false } or FSoftObjectPath { AssetPathName.IsNone: false }))
             return true;
@@ -403,9 +404,9 @@ public static class ShapeKeyExporter
     /// </summary>
     private static FortniteDna DnaOf(USkinnedAsset mesh)
     {
-        foreach (var data in mesh.AssetUserData ?? [])
+        foreach (var data in (mesh as IAssetUserData)?.AssetUserData ?? [])
         {
-            if (data.ResolvedObject?.Class?.Name.Text.Contains("DNA", StringComparison.OrdinalIgnoreCase) != true || !data.TryLoad(out var userData)) continue;
+            if (data?.ResolvedObject?.Class?.Name.Text.Contains("DNA", StringComparison.OrdinalIgnoreCase) != true || !data.TryLoad(out var userData)) continue;
             if (userData is FortniteDna direct) return direct;
             if (FirstObject(userData, ["DNAAsset"]) is FortniteDna dna) return dna;
         }

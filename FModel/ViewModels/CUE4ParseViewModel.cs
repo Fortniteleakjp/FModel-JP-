@@ -51,6 +51,7 @@ using CUE4Parse.UE4.Assets.Exports.Criware;
 using CUE4Parse.UE4.Assets.Exports.Engine;
 using CUE4Parse.UE4.Assets.Exports.Fmod;
 using CUE4Parse.UE4.Assets.Exports.GeometryCollection;
+using CUE4Parse.UE4.Assets.Exports.HairStrands;
 using CUE4Parse.UE4.Assets.Exports.Houdini;
 using CUE4Parse.UE4.Assets.Exports.Material;
 using CUE4Parse.UE4.Assets.Exports.Sound;
@@ -113,6 +114,7 @@ public partial class CUE4ParseViewModel : ViewModel
         RegexOptions.Compiled | RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly HttpClient _chunkClient = ManifestParseOptions.CreateDefaultClient();
+    private string _appliedLocalMappingPath;
 
     public AbstractVfsFileProvider Provider { get; }
     public GameDirectoryViewModel GameDirectory { get; }
@@ -551,72 +553,102 @@ public partial class CUE4ParseViewModel : ViewModel
 
     private ITypeMappingsProvider SelectMappingsProvider(string path)
     {
-        ITypeMappingsProvider provider = path.EndsWith(".jmap.gz", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jmap", StringComparison.OrdinalIgnoreCase)
-            ? new JmapTypeMappingsProvider(path)
-            : new FileUsmapTypeMappingsProvider(path);
         MappingsFilePath = path;
-        return provider;
+        if (path.EndsWith(".jmap.gz", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jmap", StringComparison.OrdinalIgnoreCase))
+        {
+            return new JmapTypeMappingsProvider(path);
+        }
+
+        return new FileUsmapTypeMappingsProvider(path, StringComparer.Ordinal);
     }
+
+    public void ApplyMappingFile(string path)
+    {
+        var mappings = SelectMappingsProvider(path);
+        var endpoint = UserSettings.Default.CurrentDir.Endpoints[(int) EEndpointType.Mapping];
+        Provider.MappingsContainer = mappings;
+        endpoint.FilePath = path;
+        endpoint.Overwrite = true;
+        _appliedLocalMappingPath = path;
+        LogLoadedMappings(ELog.Information);
+    }
+
+    public bool HasMappingSettingsChanged()
+    {
+        var endpoint = UserSettings.Default.CurrentDir.Endpoints[(int) EEndpointType.Mapping];
+        return !string.Equals(_appliedLocalMappingPath, GetLocalMappingPath(endpoint), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string GetLocalMappingPath(EndpointSettings endpoint) => endpoint.Overwrite && File.Exists(endpoint.FilePath) ? endpoint.FilePath : null;
 
     public Task InitMappings(bool force = false)
     {
-        if (!UserSettings.IsEndpointValid(EEndpointType.Mapping, out var endpoint))
+        var endpoint = UserSettings.Default.CurrentDir.Endpoints[(int) EEndpointType.Mapping];
+        if (GetLocalMappingPath(endpoint) is { } path)
+        {
+            ApplyMappingFile(path);
+            return Task.CompletedTask;
+        }
+
+        if (!endpoint.IsValid)
         {
             Provider.MappingsContainer = null;
             MappingsFilePath = null;
+            _appliedLocalMappingPath = null;
             return Task.CompletedTask;
         }
 
         return Task.Run(() =>
         {
             var l = ELog.Information;
-            if (endpoint.Overwrite && File.Exists(endpoint.FilePath))
+            var mappingsProvider = _appliedLocalMappingPath == null ? Provider.MappingsContainer : null;
+
+            // deprecated values
+            if (endpoint.Path == "$.[?(@.meta.compressionMethod=='Oodle')].['url','fileName']") endpoint.Path = "$.[0].['url','fileName']";
+            if (endpoint.Url == "https://fortnitecentral.genxgames.gg/api/v1/mappings")
             {
-                Provider.MappingsContainer = SelectMappingsProvider(endpoint.FilePath);
+                endpoint.Url = "https://uedb.dev/svc/api/v1/fortnite/mappings";
+                endpoint.Path = "$.mappings.ZStandard";
             }
-            else if (endpoint.IsValid)
+
+            var mappingsFolder = CacheManager.MappingsDirectory;
+            var mappings = _apiEndpointView.DynamicApi.GetMappings(CancellationToken.None, endpoint.Url, endpoint.Path);
+            if (mappings is { Length: > 0 })
             {
-                // deprecated values
-                if (endpoint.Path == "$.[?(@.meta.compressionMethod=='Oodle')].['url','fileName']") endpoint.Path = "$.[0].['url','fileName']";
-                if (endpoint.Url == "https://fortnitecentral.genxgames.gg/api/v1/mappings")
+                foreach (var mapping in mappings)
                 {
-                    endpoint.Url = "https://uedb.dev/svc/api/v1/fortnite/mappings";
-                    endpoint.Path = "$.mappings.ZStandard";
-                }
+                    if (!mapping.IsValid) continue;
 
-                var mappingsFolder = CacheManager.MappingsDirectory;
-                var mappings = _apiEndpointView.DynamicApi.GetMappings(CancellationToken.None, endpoint.Url, endpoint.Path);
-                if (mappings is { Length: > 0 })
-                {
-                    foreach (var mapping in mappings)
+                    var mappingPath = Path.Combine(mappingsFolder, mapping.FileName);
+                    if (force || !File.Exists(mappingPath) || new FileInfo(mappingPath).Length == 0)
                     {
-                        if (!mapping.IsValid) continue;
-
-                        var mappingPath = Path.Combine(mappingsFolder, mapping.FileName);
-                        if (force || !File.Exists(mappingPath) || new FileInfo(mappingPath).Length == 0)
-                        {
-                            _apiEndpointView.DownloadFile(mapping.Url, mappingPath);
-                        }
-
-                        Provider.MappingsContainer = SelectMappingsProvider(mappingPath);
-                        break;
+                        _apiEndpointView.DownloadFile(mapping.Url, mappingPath);
                     }
+
+                    mappingsProvider = SelectMappingsProvider(mappingPath);
+                    break;
                 }
+            }
 
-                if (Provider.MappingsContainer == null)
+            if (mappingsProvider == null)
+            {
+                var latestUsmaps = new DirectoryInfo(mappingsFolder).GetFiles("*_oo.usmap");
+                if (latestUsmaps.Length > 0)
                 {
-                    var latestUsmaps = new DirectoryInfo(mappingsFolder).GetFiles("*_oo.usmap");
-                    if (latestUsmaps.Length <= 0) return;
-
                     var latestUsmapInfo = latestUsmaps.OrderBy(f => f.LastWriteTime).Last();
-                    Provider.MappingsContainer = new FileUsmapTypeMappingsProvider(latestUsmapInfo.FullName);
+                    mappingsProvider = new FileUsmapTypeMappingsProvider(latestUsmapInfo.FullName, StringComparer.Ordinal);
                     MappingsFilePath = latestUsmapInfo.FullName;
                     l = ELog.Warning;
                 }
             }
 
-            if (Provider.MappingsContainer is FileUsmapTypeMappingsProvider m)
+            if (GetLocalMappingPath(endpoint) != null) return;
+
+            Provider.MappingsContainer = mappingsProvider;
+            _appliedLocalMappingPath = null;
+            if (mappingsProvider is FileUsmapTypeMappingsProvider m)
             {
+                // some published mappings miss classes (e.g. Skeleton), fill them from older mappings of the same game
                 var backfilled = MappingsBackfill.Apply(m, MappingsFilePath);
                 if (backfilled.Count > 0)
                 {
@@ -624,11 +656,18 @@ public partial class CUE4ParseViewModel : ViewModel
                         $"Mappings '{m.FileName}' were missing {backfilled.Count} classes, filled from older mappings: {string.Join(", ", backfilled.Take(5))}{(backfilled.Count > 5 ? ", ..." : "")}",
                         Constants.WHITE, true));
                 }
-
-                Log.Information($"Mappings pulled from '{m.FileName}'");
-                FLogger.Append(l, () => FLogger.Text($"Mappings pulled from '{m.FileName}'", Constants.WHITE, true));
             }
+            LogLoadedMappings(l);
         });
+    }
+
+    private void LogLoadedMappings(ELog level)
+    {
+        if (Provider.MappingsContainer is FileUsmapTypeMappingsProvider m)
+        {
+            Log.Information($"Mappings pulled from '{m.FileName}'");
+            FLogger.Append(level, () => FLogger.Text($"Mappings pulled from '{m.FileName}'", Constants.WHITE, true));
+        }
     }
 
     public Task VerifyConsoleVariables()
@@ -1153,7 +1192,7 @@ public partial class CUE4ParseViewModel : ViewModel
                 canvas.Translate(-bounds.Left, -bounds.Top);
                 canvas.DrawPicture(svg.Picture);
 
-                TabControl.SelectedTab.AddImage(entry.NameWithoutExtension, false, bitmap, saveTextures, updateUi);
+                TabControl.SelectedTab.AddImage(entry.Name, data, bitmap, saveTextures, updateUi);
 
                 break;
             }
@@ -1501,6 +1540,34 @@ public partial class CUE4ParseViewModel : ViewModel
                 TabControl.SelectedTab.SetDocumentText(luaScript.Code, false, false);
                 return true;
             }
+            case UPaperSprite when (isNone || saveTextures) && pointer.Object.Value is UPaperSprite paperSprite:
+            {
+                if (saveTextures)
+                {
+                    SaveExport(paperSprite);
+                }
+
+                if (updateUi)
+                {
+                    TabControl.SelectedTab.AddImage(paperSprite, false, true);
+                }
+
+                return false;
+            }
+            case UPaperFlipbook when (isNone || saveTextures) && pointer.Object.Value is UPaperFlipbook paperFlipbook:
+            {
+                if (saveTextures)
+                {
+                    SaveExport(paperFlipbook);
+                }
+
+                if (updateUi)
+                {
+                    TabControl.SelectedTab.AddImage(paperFlipbook, false, true);
+                }
+
+                return false;
+            }
             case UTexture when (isNone || saveTextures) && pointer.Object.Value is UTexture texture:
             {
                 if (saveTextures)
@@ -1569,7 +1636,7 @@ public partial class CUE4ParseViewModel : ViewModel
                     }
                 }
 
-                TabControl.SelectedTab.AddImage(sourceFile.SubstringAfterLast('/'), false, bitmap, false, updateUi);
+                TabControl.SelectedTab.AddImage(Path.GetFileName(sourceFile) ?? svgasset.Name + ".svg", data, bitmap, false, updateUi);
                 return false;
             }
             case UBiomesMaskTextureData when (isNone || saveTextures) && pointer.Object.Value is UBiomesMaskTextureData biomes && biomes.MaskData is { } maskData:
@@ -1852,6 +1919,7 @@ public partial class CUE4ParseViewModel : ViewModel
             case UHoudiniStaticMesh when HasFlag(bulk, EBulkType.Meshes):
             case UGeometryCollection when HasFlag(bulk, EBulkType.Meshes):
             case USkinnedAsset when HasFlag(bulk, EBulkType.Meshes):
+            case UGroomAsset when HasFlag(bulk, EBulkType.Meshes):
             case USkeleton when UserSettings.Default.SaveSkeletonAsMesh && HasFlag(bulk, EBulkType.Meshes):
             // case UMaterialInterface when HasFlag(bulk, EBulkType.Materials):
             case UAnimationAsset when HasFlag(bulk, EBulkType.Animations):
@@ -1860,7 +1928,7 @@ public partial class CUE4ParseViewModel : ViewModel
             case UPaperTileMap when HasFlag(bulk, EBulkType.Worlds) && Provider.Versions.Game is GAME_DeadByDaylight:
             {
                 SaveExport(pointer.Object.Value);
-                return true;
+                return false;
             }
             default:
             {

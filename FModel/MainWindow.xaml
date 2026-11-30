@@ -159,7 +159,8 @@
                     </MenuItem>
                 </MenuItem>
                 <MenuItem Header="{DynamicResource UI_Views}">
-                    <MenuItem Header="{DynamicResource UI_S3DViewer}" Command="{Binding MenuCommand}" CommandParameter="Views_3dViewer">
+                    <MenuItem Header="{DynamicResource UI_S3DViewer}" Command="{Binding MenuCommand}" CommandParameter="Views_3dViewer"
+                              IsEnabled="{Binding CanOpenSnooper, Source={x:Static viewModels:SnooperViewModel.Instance}}">
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
@@ -460,6 +461,7 @@
                         <DockPanel>
 
                             <inputs:SearchTextBox DockPanel.Dock="Top" x:Name="AssetsSearchTextBox"
+                                                  Watermark="Filter assets in current folder..."
                                                   Text="{Binding CUE4Parse.AssetsFolder.SelectedFolder.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                   ClearButtonClick="OnClearFilterClick" />
 
@@ -547,6 +549,7 @@
                                     </Grid.ColumnDefinitions>
 
                                     <inputs:SearchTextBox x:Name="AssetsExplorerSearch" Grid.Column="0"
+                                                          Watermark="Filter assets in current folder..."
                                                           Text="{Binding CUE4Parse.AssetsFolder.SelectedFolder.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                           ClearButtonClick="OnClearFilterClick" />
 
@@ -726,6 +729,24 @@
 
                             <controls:CustomRichTextBox Grid.Column="0" Grid.ColumnSpan="3" x:Name="LogRtbName" Style="{StaticResource CustomRichTextBox}" />
                             <StackPanel Grid.Column="2" Orientation="Vertical" VerticalAlignment="Bottom" Margin="-5 -5 5 5">
+                                <Button Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}"
+                                        ToolTip="{DynamicResource UI_OpenLog}"
+                                        Padding="0,4,0,4"
+                                        Command="{Binding MenuCommand}"
+                                        CommandParameter="ToolBox_Open_Log"
+                                        Focusable="False">
+                                    <Viewbox Width="16"
+                                             Height="16"
+                                             HorizontalAlignment="Center">
+                                        <Canvas Width="24"
+                                                Height="24">
+                                            <Path StrokeThickness="2"
+                                                  Stroke="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}"
+                                                  StrokeLineJoin="Round"
+                                                  Data="M5 3h9l5 5v13H5z M14 3v5h5 M8 12h8 M8 16h8" />
+                                        </Canvas>
+                                    </Viewbox>
+                                </Button>
                                 <Button Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}" ToolTip="{DynamicResource UI_OpenOutputFolder}" Padding="0,4,0,4"
                                         Click="OnOpenOutputFolderClick" Focusable="False">
                                     <Button.ContextMenu>

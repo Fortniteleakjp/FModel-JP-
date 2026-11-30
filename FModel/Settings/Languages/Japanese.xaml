@@ -56,6 +56,7 @@
     <system:String x:Key="UI_Clear">クリア</system:String>
     <system:String x:Key="UI_ClearAthenaQueue">キューを空にする</system:String>
     <system:String x:Key="UI_ClearLogs">ログを消去</system:String>
+    <system:String x:Key="UI_OpenLog">ログを開く</system:String>
     <system:String x:Key="UI_ClearQueue">キューを空にする</system:String>
     <system:String x:Key="UI_ClearSearchFilter">検索フィルターをクリア</system:String>
     <system:String x:Key="UI_Close">閉じる</system:String>
@@ -76,6 +77,9 @@
     <system:String x:Key="UI_Copy">コピー</system:String>
     <system:String x:Key="UI_CopyDirectoryPath">ディレクトリのパスをコピー</system:String>
     <system:String x:Key="UI_CopyImage">画像をコピー</system:String>
+    <system:String x:Key="UI_OpenInTextureInspector">テクスチャインスペクターで開く</system:String>
+    <system:String x:Key="UI_PreviousImage">前の画像</system:String>
+    <system:String x:Key="UI_NextImage">次の画像</system:String>
     <system:String x:Key="UI_CopyPath">パスをコピー</system:String>
     <system:String x:Key="UI_CopyStringBytesDirectlyToOutput">文字列のバイト列をそのまま出力する</system:String>
     <system:String x:Key="UI_CosmeticShopIcon">コスメティックのショップアイコン</system:String>
@@ -130,6 +134,10 @@
     <system:String x:Key="UI_ExportLogs">ログをエクスポート</system:String>
     <system:String x:Key="UI_ExportModels">モデルをエクスポート</system:String>
     <system:String x:Key="UI_ExportMorphTargets">モーフターゲットをエクスポート</system:String>
+    <system:String x:Key="UI_IncludeDisabledSections">無効なセクションも含める</system:String>
+    <system:String x:Key="UI_IncludeDisabledSectionsWarning">ゲーム内で描画されないセクションが必要な場合を除き、有効にすることはおすすめしません。</system:String>
+    <system:String x:Key="UI_AnimatedTextureFormat">アニメーションテクスチャの形式</system:String>
+    <system:String x:Key="UI_AnimatedTextureFormatAutoTooltip">通常のテクスチャで選んだ形式を使います（その形式がアニメーションに対応している場合）。</system:String>
     <system:String x:Key="UI_ExportOptions">エクスポート設定</system:String>
     <system:String x:Key="UI_ExportProperties">プロパティをエクスポート</system:String>
     <system:String x:Key="UI_ExportRawData">生データをエクスポート</system:String>
@@ -211,6 +219,9 @@
     <system:String x:Key="UI_ManageAthenaQueue">Athena キューを管理</system:String>
     <system:String x:Key="UI_Mapping">Mapping</system:String>
     <system:String x:Key="UI_MappingFilePath">Mapping File Path</system:String>
+    <system:String x:Key="UI_MappingGenerationCompression">マッピング生成の圧縮形式</system:String>
+    <system:String x:Key="UI_GenerateMapping">マッピングを生成</system:String>
+    <system:String x:Key="UI_SelectShippingExecutable">Unreal Engine のシッピング実行ファイル (.exe) を選択</system:String>
     <system:String x:Key="UI_MappingFileWillBeAppliedImmediately">マッピングファイルは即座に適用されます</system:String>
     <system:String x:Key="UI_MarginBetweenImages">画像同士の余白</system:String>
     <system:String x:Key="UI_MatchCase">大文字と小文字を区別</system:String>

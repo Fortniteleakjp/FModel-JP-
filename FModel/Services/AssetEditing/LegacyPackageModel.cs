@@ -52,6 +52,12 @@ public sealed class LegacyPackageModel
     public List<DataResource> DataResources { get; } = [];
     public uint PackageFlags { get; set; }
 
+    /// <summary>
+    /// UE6 cooked packages keep the inline bulk data payloads after the export data (from BulkDataStartOffset), the data
+    /// resource offsets of inline payloads are relative to their start
+    /// </summary>
+    public byte[] InlineBulkData { get; set; }
+
     private const uint FilterEditorOnlyFlag = 0x80000000; // PKG_FilterEditorOnly
     private bool FilterEditorOnly => (PackageFlags & FilterEditorOnlyFlag) != 0;
 
@@ -117,7 +123,8 @@ public sealed class LegacyPackageModel
     /// <param name="engine">decides which summary fields exist</param>
     /// <param name="importPackageName">UE 5.8+ writes the package name of every import even in cooked packages, UAssetAPI doesn't read it</param>
     /// <param name="exports">the .uexp: export data followed by the package tag</param>
-    public byte[] Write(EngineVersion engine, bool importPackageName, out byte[] exports)
+    /// <param name="includeInlineBulkData">false for the copy UAssetAPI reads, it doesn't expect data between the exports and the package tag</param>
+    public byte[] Write(EngineVersion engine, bool importPackageName, out byte[] exports, bool includeInlineBulkData = true)
     {
         var writer = new Writer(this, engine, importPackageName);
 
@@ -128,6 +135,7 @@ public sealed class LegacyPackageModel
 
         using var stream = new MemoryStream();
         foreach (var export in Exports) stream.Write(export.Data);
+        if (includeInlineBulkData && InlineBulkData is { Length: > 0 }) stream.Write(InlineBulkData);
         stream.Write(BitConverter.GetBytes(PackageFileTag));
         exports = stream.ToArray();
         return header;

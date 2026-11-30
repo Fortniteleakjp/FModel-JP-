@@ -38,7 +38,7 @@ public static class ZenToLegacyConverter
 
         var zen = entry.Read();
         var ar = new FByteArchive(entry.Path, zen, provider.Versions);
-        var summary = new FZenPackageSummary(ar);
+        var summary = ZenLayout.Read(ar);
 
         // export data, the same bytes the legacy .uexp holds
         var exportData = new byte[package.ExportMap.Length][];
@@ -72,10 +72,16 @@ public static class ZenToLegacyConverter
 
         var dependencies = provider.Versions.Game >= EGame.GAME_UE5_3 ? ReadDependencies(ar, summary, package.ExportMap.Length) : null;
 
-        var model = new Builder(package, provider, report).Build(exportData, dependencies, summary.PackageFlags);
+        // UE6 inline bulk data section: the inline payloads follow the export data of the zen chunk, a loose cooked package keeps
+        // them after the export data of the .uexp with offsets relative to the start of the payloads (BulkDataStartOffset)
+        var inlineBulkDataOffset = package.InlineBulkDataOffset;
+        var model = new Builder(package, provider, report).Build(exportData, dependencies, package.Summary.PackageFlags, inlineBulkDataOffset);
+        if (inlineBulkDataOffset >= 0 && inlineBulkDataOffset <= zen.Length)
+            model.InlineBulkData = zen.AsSpan((int) inlineBulkDataOffset).ToArray();
 
         // UAssetAPI reads this one, the final file is written again from the edited tables in the engine's own layout
-        var header = model.Write(UAssetApiSupport.ToEngineVersion(provider.Versions.Game), false, out var exports);
+        // (UAssetAPI doesn't know the inline payloads that follow the exports, they are put back when writing the final file)
+        var header = model.Write(UAssetApiSupport.ToEngineVersion(provider.Versions.Game), false, out var exports, includeInlineBulkData: false);
         return new EditedAssetWriter.SourcePackage
         {
             Name = package.Name,
@@ -84,7 +90,8 @@ public static class ZenToLegacyConverter
             Exports = exports,
             Payloads = ReadPayloads(provider, entry),
             Model = model,
-            ZenExportOffsets = exportOffsets
+            ZenExportOffsets = exportOffsets,
+            ZenInlineBulkDataOffset = inlineBulkDataOffset
         };
     }
 
@@ -103,13 +110,12 @@ public static class ZenToLegacyConverter
     /// <summary>
     /// 5.3+ keeps per export dependencies in "dependency bundles", the same four lists legacy preload dependencies have
     /// </summary>
-    private static List<int>[][] ReadDependencies(FArchive ar, FZenPackageSummary summary, int exportCount)
+    private static List<int>[][] ReadDependencies(FArchive ar, ZenLayout summary, int exportCount)
     {
         if (summary.DependencyBundleHeadersOffset <= 0 || summary.DependencyBundleEntriesOffset <= 0) return null;
 
         ar.Position = summary.DependencyBundleEntriesOffset;
-        var entryCount = (summary.ImportedPackageNamesOffset - summary.DependencyBundleEntriesOffset) / sizeof(int);
-        var entries = ar.ReadArray<int>(Math.Max(0, entryCount));
+        var entries = ar.ReadArray<int>(Math.Max(0, summary.DependencyBundleEntryCount));
 
         ar.Position = summary.DependencyBundleHeadersOffset;
         var result = new List<int>[exportCount][];
@@ -129,6 +135,36 @@ public static class ZenToLegacyConverter
             result[i] = lists;
         }
         return result;
+    }
+
+    /// <summary>
+    /// the zen header offsets the converter needs, from the classic summary or the UE6 offset table ("SPOT") that replaced it
+    /// </summary>
+    private sealed record ZenLayout(uint HeaderSize, int ExportBundleEntriesOffset, int DependencyBundleHeadersOffset, int DependencyBundleEntriesOffset, int DependencyBundleEntryCount)
+    {
+        public static ZenLayout Read(FArchive ar)
+        {
+            if (ar.Game >= EGame.GAME_UE6_0 && FZenPackageSummary.HasOffsetTable(ar))
+            {
+                ar.Position = 0;
+                var headerSize = ar.Read<uint>();
+                ar.Position = FZenPackageSummary.OffsetTableSummarySize;
+                if (!FPackageOffsetTable.TryRead(ar, out var table)) throw new InvalidDataException("zen パッケージのオフセットテーブルを読めませんでした");
+                var bundles = table.Find("zebe");
+                var headers = table.Find("zdbh");
+                var entries = table.Find("zdbe");
+                return new ZenLayout(headerSize,
+                    bundles.IsValid ? (int) bundles.Offset : 0,
+                    headers.IsValid ? (int) headers.Offset : 0,
+                    entries.IsValid ? (int) entries.Offset : 0,
+                    entries.IsValid ? (int) (entries.Size / sizeof(int)) : 0);
+            }
+
+            ar.Position = 0;
+            var summary = new FZenPackageSummary(ar);
+            return new ZenLayout(summary.HeaderSize, summary.ExportBundleEntriesOffset, summary.DependencyBundleHeadersOffset, summary.DependencyBundleEntriesOffset,
+                (summary.ImportedPackageNamesOffset - summary.DependencyBundleEntriesOffset) / sizeof(int));
+        }
     }
 
     private sealed class Builder
@@ -156,7 +192,7 @@ public static class ZenToLegacyConverter
             }
         }
 
-        public LegacyPackageModel Build(byte[][] exportData, List<int>[][] dependencies, EPackageFlags packageFlags)
+        public LegacyPackageModel Build(byte[][] exportData, List<int>[][] dependencies, EPackageFlags packageFlags, long inlineBulkDataOffset)
         {
             _model.PackageFlags = (uint) packageFlags;
 
@@ -209,7 +245,10 @@ public static class ZenToLegacyConverter
                 _model.DataResources.Add(new LegacyPackageModel.DataResource
                 {
                     CookedIndex = entry.CookedIndex.Value,
-                    SerialOffset = (long) entry.SerialOffset,
+                    // inline payloads: zen offsets are in the chunk, loose cooked ones from the start of the payloads
+                    SerialOffset = inlineBulkDataOffset >= 0 && CUE4Parse.UE4.Assets.Objects.FByteBulkDataHeader.IsInlinePayload((CUE4Parse.UE4.Assets.Objects.EBulkDataFlags) entry.Flags)
+                        ? (long) entry.SerialOffset - inlineBulkDataOffset
+                        : (long) entry.SerialOffset,
                     DuplicateSerialOffset = (long) entry.DuplicateSerialOffset,
                     SerialSize = (long) entry.SerialSize,
                     RawSize = (long) entry.SerialSize,

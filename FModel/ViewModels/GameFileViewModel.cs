@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CUE4Parse_Conversion.Textures;
+using CUE4Parse_Conversion.Textures.Paper2D;
 using CUE4Parse_Conversion.Dto;
 using CUE4Parse.FileProvider.Objects;
 using CUE4Parse.GameTypes.Borderlands3.Assets.Exports;
@@ -35,6 +36,7 @@ using CUE4Parse.UE4.Assets.Exports.Fmod;
 using CUE4Parse.UE4.Assets.Exports.FMod;
 using CUE4Parse.UE4.Assets.Exports.Foliage;
 using CUE4Parse.UE4.Assets.Exports.GeometryCollection;
+using CUE4Parse.UE4.Assets.Exports.HairStrands;
 using CUE4Parse.UE4.Assets.Exports.Houdini;
 using CUE4Parse.UE4.Assets.Exports.Internationalization;
 using CUE4Parse.UE4.Assets.Exports.Paper2D;
@@ -43,6 +45,7 @@ using CUE4Parse.UE4.Assets.Exports.Material;
 using CUE4Parse.UE4.Assets.Exports.Material.Editor;
 using CUE4Parse.UE4.Assets.Exports.Nanite;
 using CUE4Parse.UE4.Assets.Exports.Niagara;
+using CUE4Parse.UE4.Assets.Exports.Rig;
 using CUE4Parse.UE4.Assets.Exports.SkeletalMesh;
 using CUE4Parse.UE4.Assets.Exports.Sound;
 using CUE4Parse.UE4.Assets.Exports.StaticMesh;
@@ -63,6 +66,7 @@ using CUE4Parse.Utils;
 using FModel.Framework;
 using FModel.Services;
 using FModel.Settings;
+using FModel.Views.Resources.Controls;
 using Serilog;
 using SkiaSharp;
 using Svg.Skia;
@@ -85,6 +89,13 @@ public class GameFileViewModel(GameFile asset) : ViewModel
     {
         get => _resolvedAssetType;
         private set => SetProperty(ref _resolvedAssetType, value);
+    }
+
+    private (string Geometry, string Brush) _iconStyle;
+    public (string Geometry, string Brush) IconStyle
+    {
+        get => _iconStyle;
+        private set => SetProperty(ref _iconStyle, value);
     }
 
     private bool _isSelected;
@@ -195,6 +206,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             Resolved |= EResolveCompute.Preview;
             return Task.CompletedTask;
         }
+
         if (Asset.NameWithoutExtension.EndsWith("_BuiltData"))
         {
             AssetCategory = EAssetCategory.BuildData;
@@ -234,7 +246,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
 
                 UHoudiniAsset or UHoudiniStaticMesh => EAssetFamily.Houdini,
 
-                UPaperTileMap or UPaperTileLayer or UPaperTileSet or UPaperSprite => EAssetFamily.Paper2D,
+                UPaperTileMap or UPaperTileLayer or UPaperTileSet or UPaperSprite or UPaperFlipbook => EAssetFamily.Paper2D,
 
                 _ => EAssetFamily.None,
             };
@@ -256,13 +268,16 @@ public class GameFileViewModel(GameFile asset) : ViewModel
                 UHoudiniStaticMesh => (EAssetCategory.StaticMesh, EBulkType.Meshes),
                 USkeletalMesh => (EAssetCategory.SkeletalMesh, EBulkType.Meshes),
                 UChaosClothAsset => (EAssetCategory.ChaosClothAsset, EBulkType.Meshes),
-                UCustomizableObject => (EAssetCategory.CustomizableObject, EBulkType.None),
+                UCustomizableObject => (EAssetCategory.CustomizableObject, EBulkType.None), // TODO: Add support
                 UNaniteDisplacedMesh => (EAssetCategory.NaniteDisplacedMesh, EBulkType.None),
                 UGeometryCollection => (EAssetCategory.GeometryCollection, EBulkType.Meshes),
+                UGroomAsset => (EAssetCategory.GroomAsset, EBulkType.Meshes), // TODO: Add full support
+                UGroomBindingAsset => (EAssetCategory.GroomAsset, EBulkType.None), // TODO: Add support
 
                 UHoudiniAsset => (EAssetCategory.Data, EBulkType.None),
 
-                UTexture => (EAssetCategory.Texture, EBulkType.Textures),
+                UTexture or UPaperSprite => (EAssetCategory.Texture, EBulkType.Textures),
+                UPaperFlipbook => (EAssetCategory.AnimatedTexture, EBulkType.Textures),
 
                 UMaterialInterface => (EAssetCategory.Material, EBulkType.None),
                 UMaterialInterfaceEditorOnlyData => (EAssetCategory.MaterialEditorData, EBulkType.None),
@@ -328,10 +343,18 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             if (AssetCategory == EAssetCategory.All &&
                 FortniteItemPreview.IsUntypedItemDefinition(dummy, _applicationView.CUE4Parse?.Provider.ProjectName))
                 (AssetCategory, AssetActions) = (EAssetCategory.ItemDefinitionBase, EBulkType.Textures);
+            var obj = pointer.Object.Value;
+            IconStyle = obj switch
+            {
+                UGroomBindingAsset => (null, "GroomBindingAssetBrush"),
+                USkeletalMesh mesh when mesh.AssetUserData?.Any(data => data?.ResolvedObject is { } reference &&
+                    (reference.IsA<UDNAAsset>() || reference.Class?.Name.Text == "DNAAssetUserData")) == true => ("MetaHumanIcon", null), // Way to detect MetaHumans, for >UE 5.8 DNAAssetUserData is needed since DNAAsset can be standalone asset
+                _ => default
+            };
 
             if (EmbeddedFilesDto.Supports(dummy))
             {
-                var files = new EmbeddedFilesDto(pointer.Object.Value).Files;
+                var files = new EmbeddedFilesDto(obj).Files;
                 EmbeddedFileExtensions = string.Join(", ", files.Select(file => "." + file.Extension).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(extension => extension, StringComparer.OrdinalIgnoreCase));
                 if (files.Count > 0)
                     AssetActions |= EBulkType.EmbeddedFiles;
@@ -339,20 +362,41 @@ public class GameFileViewModel(GameFile asset) : ViewModel
 
             switch (AssetCategory)
             {
-                case EAssetCategory.Texture when pointer.Object.Value is UTexture texture:
+                case EAssetCategory.Texture:
                 {
                     if (!resolve.HasFlag(EResolveCompute.Preview))
                         break;
 
-                    if (pointer.Object.Value is UTexture2DArray textureArray && textureArray.GetFirstMip() is { SizeZ: > 1 } firstMip)
+                    if (obj is UTexture2DArray textureArray && textureArray.GetFirstMip() is { SizeZ: > 1 } firstMip)
                         NumTextures = firstMip.SizeZ;
 
-                    var img = texture.Decode(MaxPreviewSize, UserSettings.GetExportOptions());
+                    var options = UserSettings.GetExportOptions();
+                    var img = obj switch
+                    {
+                        UTexture texture => texture.Decode(MaxPreviewSize, options),
+                        UPaperSprite sprite => sprite.Decode(options),
+                        _ => null
+                    };
                     if (img != null)
                     {
                         using var bitmap = img.ToSkBitmap();
                         SetPreviewImage(bitmap);
                     }
+                    else
+                    {
+                        Resolved |= EResolveCompute.Preview;
+                    }
+
+                    break;
+                }
+                case EAssetCategory.AnimatedTexture when obj is UPaperFlipbook flipbook:
+                {
+                    if (!resolve.HasFlag(EResolveCompute.Preview))
+                        break;
+
+                    var preview = ImageAnimation.CreateThumbnail(flipbook, UserSettings.GetExportOptions(), MaxPreviewSize);
+                    Application.Current.Dispatcher.InvokeAsync(() => PreviewImage = preview);
+                    if (preview == null) Resolved |= EResolveCompute.Preview;
                     break;
                 }
                 case EAssetCategory.ItemDefinitionBase:
@@ -376,7 +420,6 @@ public class GameFileViewModel(GameFile asset) : ViewModel
 
     private Task ResolveByExtensionAsync(EResolveCompute resolve)
     {
-        Resolved |= EResolveCompute.Preview;
         var lowercaseExtension = Asset.Extension.ToLowerInvariant();
 
         AssetFamily = lowercaseExtension switch
@@ -463,11 +506,10 @@ public class GameFileViewModel(GameFile asset) : ViewModel
             case "bmp":
             case "svg":
             {
-                Resolved |= ~EResolveCompute.Preview;
                 AssetCategory = EAssetCategory.Texture;
                 AssetActions = EBulkType.Textures;
                 if (!resolve.HasFlag(EResolveCompute.Preview))
-                    break;
+                    return Task.CompletedTask;
 
                 return RunResolverAsync(() =>
                 {
@@ -527,6 +569,7 @@ public class GameFileViewModel(GameFile asset) : ViewModel
                 break;
         }
 
+        Resolved |= EResolveCompute.Preview;
         return Task.CompletedTask;
     }
 
@@ -560,7 +603,6 @@ public class GameFileViewModel(GameFile asset) : ViewModel
         _previewCts?.Cancel();
         _previewCts = new CancellationTokenSource();
         var token = _previewCts.Token;
-
         Task.Delay(100, token).ContinueWith(t =>
         {
             if (t.IsCanceled) return;
