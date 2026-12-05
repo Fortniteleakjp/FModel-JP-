@@ -1,6 +1,7 @@
 [submodule "CUE4Parse"]
 	path = CUE4Parse
-	url = https://github.com/FabianFG/CUE4Parse
+	url = https://github.com/Fortniteleakjp/CUE4Parse
+	branch = fmodel-jp
 [submodule "UAssetAPI"]
 	path = UAssetAPI
 	url = https://github.com/atenfyr/UAssetAPI.git
