@@ -76,8 +76,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Failed to clone fnexportAPIv2." }
           $commit = (git -C $source rev-parse HEAD).Trim()
 
-          cmd /c "call `"$source\MappingsGeneratoruild.bat`" `"$output`""
-          if ($LASTEXITCODE -ne 0) { throw "MappingsGeneratoruild.bat failed." }
+          cmd /c "call `"$source\MappingsGenerator\build.bat`" `"$output`""
+          if ($LASTEXITCODE -ne 0) { throw "MappingsGenerator\build.bat failed." }
 
           foreach ($name in "UEFNStaticMappingsGenerator.exe", "RowStructInferrer.exe") {
             $file = Join-Path $output $name
