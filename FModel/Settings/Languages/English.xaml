@@ -378,6 +378,12 @@
     <system:String x:Key="UI_AssetTypeFilter">Asset Type Filter</system:String>
     <system:String x:Key="UI_AssetTypeFilterNote">Guessed from file and folder names (no asset is read), so a few files may land in the wrong type.</system:String>
     <system:String x:Key="UI_AssetTypeFilterClear">Clear Types</system:String>
+    <system:String x:Key="UI_AssetKind_Level">Level</system:String>
+    <system:String x:Key="UI_AssetKind_Video">Video</system:String>
+    <system:String x:Key="UI_AssetKind_Font">Font</system:String>
+    <system:String x:Key="UI_AssetKind_Particle">Particle</system:String>
+    <system:String x:Key="UI_AssetKind_Data">Data</system:String>
+    <system:String x:Key="UI_AssetKind_Other">Other</system:String>
     <system:String x:Key="UI_ExcludeWatermark">Exclude words (separate several with spaces)...</system:String>
     <system:String x:Key="UI_ExcludeTooltip">Files whose path contains one of these words are left out of the results. Separate several words with spaces or commas. They are plain text, even in regex mode.</system:String>
     <system:String x:Key="UI_SortFileSizes">Sort File Sizes</system:String>

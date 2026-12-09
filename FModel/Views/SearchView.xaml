@@ -16,6 +16,13 @@
             <Setter Property="Title" Value="Search For Packages" />
         </Style>
     </adonisControls:AdonisWindow.Style>
+    <adonisControls:AdonisWindow.Resources>
+        <!-- 種類の絞り込み（ドロップダウンの中のチェックボックス） -->
+        <Style x:Key="AssetKindCheckBox" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+            <Setter Property="Margin" Value="0 3" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+    </adonisControls:AdonisWindow.Resources>
     <Grid Margin="5 5">
         <GroupBox adonisExtensions:LayerExtension.Layer="2" Padding="{adonisUi:Space 0}" Background="Transparent">
             <TabControl x:Name="SearchTabControl" SelectionChanged="OnTabItemChange">
@@ -59,49 +66,6 @@
                                 </TextBox.Style>
                             </TextBox>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <ToggleButton x:Name="SearchCategoryButton" ToolTip="{DynamicResource UI_AssetTypeFilter}" Padding="5" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarToggleButton}}"
-                                              IsChecked="{Binding IsOpen, ElementName=SearchCategoryPopup, Mode=TwoWay}"
-                                              IsHitTestVisible="{Binding IsOpen, ElementName=SearchCategoryPopup, Converter={x:Static converters:InvertBooleanConverter.Instance}}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Viewbox Width="16" Height="16" HorizontalAlignment="Center">
-                                            <Canvas Width="24" Height="24">
-                                                <Path Data="{StaticResource AssetTypeFilterIcon}">
-                                                    <Path.Style>
-                                                        <Style TargetType="Path">
-                                                            <Setter Property="Fill" Value="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding SearchTab.CheckedCategoryCount, Converter={x:Static converters:IntGreaterThanZeroToVisibilityConverter.Instance}}" Value="Visible">
-                                                                    <Setter Property="Fill" Value="{DynamicResource {x:Static adonisUi:Brushes.AccentBrush}}" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Path.Style>
-                                                </Path>
-                                            </Canvas>
-                                        </Viewbox>
-                                        <TextBlock Text="{Binding SearchTab.CheckedCategoryCount}" Margin="3 0 0 0" VerticalAlignment="Center"
-                                                   Visibility="{Binding SearchTab.CheckedCategoryCount, Converter={x:Static converters:IntGreaterThanZeroToVisibilityConverter.Instance}}" />
-                                    </StackPanel>
-                                </ToggleButton>
-                                <Popup x:Name="SearchCategoryPopup" PlacementTarget="{Binding ElementName=SearchCategoryButton}" Placement="Bottom"
-                                       StaysOpen="False" AllowsTransparency="True">
-                                    <Border CornerRadius="4" Padding="10 8" BorderThickness="1"
-                                            Background="{DynamicResource {x:Static adonisUi:Brushes.Layer2BackgroundBrush}}"
-                                            BorderBrush="{DynamicResource {x:Static adonisUi:Brushes.Layer1BorderBrush}}">
-                                        <StackPanel MinWidth="170">
-                                            <TextBlock Text="{DynamicResource UI_AssetTypeFilter}" FontWeight="SemiBold" Margin="0 0 0 6" />
-                                            <ItemsControl ItemsSource="{Binding SearchTab.CategoryFilters}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <CheckBox Content="{Binding Header}" IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="0 2" />
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            <TextBlock Text="{DynamicResource UI_AssetTypeFilterNote}" TextWrapping="Wrap" MaxWidth="220" Opacity="0.6" FontSize="11" Margin="0 6 0 6" />
-                                            <Button Content="{DynamicResource UI_AssetTypeFilterClear}" Tag="{Binding SearchTab}" Click="OnClearCategoryFiltersClick" HorizontalAlignment="Stretch" />
-                                        </StackPanel>
-                                    </Border>
-                                </Popup>
                                 <ToggleButton ToolTip="{DynamicResource UI_MatchCase}" Padding="5" IsChecked="{Binding SearchTab.HasMatchCaseEnabled}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarToggleButton}}">
                                     <Viewbox Width="16" Height="16" HorizontalAlignment="Center">
                                         <Canvas Width="24" Height="24">
@@ -152,6 +116,40 @@
                                          TextChanged="OnSearchTextChanged" ToolTip="{DynamicResource UI_ExcludeTooltip}"
                                          adonisExtensions:WatermarkExtension.Watermark="{DynamicResource UI_ExcludeWatermark}" />
                             </Grid>
+                            <!-- アセットの種類で絞り込み（ファイル名・フォルダ名から推定）。Loaded Packages の下に置く -->
+                            <ToggleButton x:Name="SearchKindButton" Grid.Row="1" Grid.Column="2" Margin="10 4 0 0" MinWidth="170" MaxWidth="260"
+                                          HorizontalContentAlignment="Stretch" Padding="8 0" ToolTip="{DynamicResource UI_AssetTypeFilterNote}"
+                                          IsChecked="{Binding IsOpen, ElementName=SearchKindPopup, Mode=TwoWay}"
+                                          IsHitTestVisible="{Binding IsOpen, ElementName=SearchKindPopup, Converter={x:Static converters:InvertBooleanConverter.Instance}}">
+                                <DockPanel>
+                                    <Viewbox DockPanel.Dock="Right" Width="14" Height="14" Margin="6 0 0 0">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="M7,10L12,15L17,10H7Z" />
+                                        </Canvas>
+                                    </Viewbox>
+                                    <TextBlock Text="{Binding SearchTab.CategorySummary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </ToggleButton>
+                            <Popup x:Name="SearchKindPopup" PlacementTarget="{Binding ElementName=SearchKindButton}" Placement="Bottom"
+                                   StaysOpen="False" AllowsTransparency="True">
+                                <Border Padding="10 6" BorderThickness="1" MinWidth="{Binding ActualWidth, ElementName=SearchKindButton}"
+                                        Background="{DynamicResource {x:Static adonisUi:Brushes.Layer2BackgroundBrush}}"
+                                        BorderBrush="{DynamicResource {x:Static adonisUi:Brushes.Layer1BorderBrush}}">
+                                    <StackPanel>
+                                        <CheckBox Style="{StaticResource AssetKindCheckBox}" Content="{DynamicResource UI_All}"
+                                                  IsChecked="{Binding SearchTab.HasNoCategoryFilter, Mode=TwoWay}" />
+                                        <Separator Margin="0 3" />
+                                        <ItemsControl ItemsSource="{Binding SearchTab.CategoryFilters}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Style="{StaticResource AssetKindCheckBox}" Content="{Binding Header}"
+                                                              IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
                         </Grid>
                         <ListView Grid.Row="1" x:Name="SearchListView" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                       ScrollViewer.CanContentScroll="True" ItemsSource="{Binding SearchTab.SearchResultsView, IsAsync=True}">
@@ -683,49 +681,6 @@
                                 </TextBox.Style>
                             </TextBox>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <ToggleButton x:Name="RefCategoryButton" ToolTip="{DynamicResource UI_AssetTypeFilter}" Padding="5" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarToggleButton}}"
-                                              IsChecked="{Binding IsOpen, ElementName=RefCategoryPopup, Mode=TwoWay}"
-                                              IsHitTestVisible="{Binding IsOpen, ElementName=RefCategoryPopup, Converter={x:Static converters:InvertBooleanConverter.Instance}}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Viewbox Width="16" Height="16" HorizontalAlignment="Center">
-                                            <Canvas Width="24" Height="24">
-                                                <Path Data="{StaticResource AssetTypeFilterIcon}">
-                                                    <Path.Style>
-                                                        <Style TargetType="Path">
-                                                            <Setter Property="Fill" Value="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding RefTab.CheckedCategoryCount, Converter={x:Static converters:IntGreaterThanZeroToVisibilityConverter.Instance}}" Value="Visible">
-                                                                    <Setter Property="Fill" Value="{DynamicResource {x:Static adonisUi:Brushes.AccentBrush}}" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Path.Style>
-                                                </Path>
-                                            </Canvas>
-                                        </Viewbox>
-                                        <TextBlock Text="{Binding RefTab.CheckedCategoryCount}" Margin="3 0 0 0" VerticalAlignment="Center"
-                                                   Visibility="{Binding RefTab.CheckedCategoryCount, Converter={x:Static converters:IntGreaterThanZeroToVisibilityConverter.Instance}}" />
-                                    </StackPanel>
-                                </ToggleButton>
-                                <Popup x:Name="RefCategoryPopup" PlacementTarget="{Binding ElementName=RefCategoryButton}" Placement="Bottom"
-                                       StaysOpen="False" AllowsTransparency="True">
-                                    <Border CornerRadius="4" Padding="10 8" BorderThickness="1"
-                                            Background="{DynamicResource {x:Static adonisUi:Brushes.Layer2BackgroundBrush}}"
-                                            BorderBrush="{DynamicResource {x:Static adonisUi:Brushes.Layer1BorderBrush}}">
-                                        <StackPanel MinWidth="170">
-                                            <TextBlock Text="{DynamicResource UI_AssetTypeFilter}" FontWeight="SemiBold" Margin="0 0 0 6" />
-                                            <ItemsControl ItemsSource="{Binding RefTab.CategoryFilters}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <CheckBox Content="{Binding Header}" IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="0 2" />
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            <TextBlock Text="{DynamicResource UI_AssetTypeFilterNote}" TextWrapping="Wrap" MaxWidth="220" Opacity="0.6" FontSize="11" Margin="0 6 0 6" />
-                                            <Button Content="{DynamicResource UI_AssetTypeFilterClear}" Tag="{Binding RefTab}" Click="OnClearCategoryFiltersClick" HorizontalAlignment="Stretch" />
-                                        </StackPanel>
-                                    </Border>
-                                </Popup>
                                 <ToggleButton ToolTip="{DynamicResource UI_MatchCase}" Padding="5" IsChecked="{Binding RefTab.HasMatchCaseEnabled}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarToggleButton}}">
                                     <Viewbox Width="16" Height="16" HorizontalAlignment="Center">
                                         <Canvas Width="24" Height="24">
@@ -776,6 +731,40 @@
                                          TextChanged="OnSearchTextChanged" ToolTip="{DynamicResource UI_ExcludeTooltip}"
                                          adonisExtensions:WatermarkExtension.Watermark="{DynamicResource UI_ExcludeWatermark}" />
                             </Grid>
+                            <!-- アセットの種類で絞り込み（ファイル名・フォルダ名から推定）。Loaded Packages の下に置く -->
+                            <ToggleButton x:Name="RefKindButton" Grid.Row="1" Grid.Column="2" Margin="10 4 0 0" MinWidth="170" MaxWidth="260"
+                                          HorizontalContentAlignment="Stretch" Padding="8 0" ToolTip="{DynamicResource UI_AssetTypeFilterNote}"
+                                          IsChecked="{Binding IsOpen, ElementName=RefKindPopup, Mode=TwoWay}"
+                                          IsHitTestVisible="{Binding IsOpen, ElementName=RefKindPopup, Converter={x:Static converters:InvertBooleanConverter.Instance}}">
+                                <DockPanel>
+                                    <Viewbox DockPanel.Dock="Right" Width="14" Height="14" Margin="6 0 0 0">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="M7,10L12,15L17,10H7Z" />
+                                        </Canvas>
+                                    </Viewbox>
+                                    <TextBlock Text="{Binding RefTab.CategorySummary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </ToggleButton>
+                            <Popup x:Name="RefKindPopup" PlacementTarget="{Binding ElementName=RefKindButton}" Placement="Bottom"
+                                   StaysOpen="False" AllowsTransparency="True">
+                                <Border Padding="10 6" BorderThickness="1" MinWidth="{Binding ActualWidth, ElementName=RefKindButton}"
+                                        Background="{DynamicResource {x:Static adonisUi:Brushes.Layer2BackgroundBrush}}"
+                                        BorderBrush="{DynamicResource {x:Static adonisUi:Brushes.Layer1BorderBrush}}">
+                                    <StackPanel>
+                                        <CheckBox Style="{StaticResource AssetKindCheckBox}" Content="{DynamicResource UI_All}"
+                                                  IsChecked="{Binding RefTab.HasNoCategoryFilter, Mode=TwoWay}" />
+                                        <Separator Margin="0 3" />
+                                        <ItemsControl ItemsSource="{Binding RefTab.CategoryFilters}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Style="{StaticResource AssetKindCheckBox}" Content="{Binding Header}"
+                                                              IsChecked="{Binding IsChecked, Mode=TwoWay}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
                         </Grid>
 
                         <ListView Grid.Row="1" x:Name="RefListView"

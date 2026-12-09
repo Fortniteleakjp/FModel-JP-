@@ -5,9 +5,11 @@ using System.Diagnostics;
 using System.ComponentModel;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Data;
 using CUE4Parse.FileProvider.Objects;
 using CUE4Parse.UE4.VirtualFileSystem;
+using FModel.Extensions;
 using FModel.Framework;
 using FModel.Services;
 using Serilog;
@@ -20,7 +22,11 @@ public class SearchViewModel : ViewModel
     public sealed class CategoryFilterOption : ViewModel
     {
         public EAssetCategory Category { get; init; }
-        public string Header { get; init; }
+        public string ResourceKey { get; init; }
+        public string FallbackHeader { get; init; }
+
+        // 表示名は言語ファイルから引く（無ければ英語の既定名）
+        public string Header => Application.Current?.TryFindResource(ResourceKey) as string ?? FallbackHeader;
 
         private bool _isChecked;
         public bool IsChecked
@@ -132,7 +138,31 @@ public class SearchViewModel : ViewModel
     public int CheckedCategoryCount
     {
         get => _checkedCategoryCount;
-        private set => SetProperty(ref _checkedCategoryCount, value);
+        private set
+        {
+            if (SetProperty(ref _checkedCategoryCount, value))
+                RaisePropertyChanged(nameof(HasNoCategoryFilter));
+        }
+    }
+
+    /// <summary>ドロップダウンに出す選択中の種類。何も選んでいなければ「すべて」。</summary>
+    public string CategorySummary => _checkedCategoryCount == 0
+        ? Application.Current?.TryFindResource("UI_All") as string ?? "All"
+        : string.Join(", ", CategoryFilters.Where(x => x.IsChecked).Select(x => x.Header));
+
+    /// <summary>
+    /// 種類を何も選んでいない（＝すべて表示）とき true。「すべて」ボタンに双方向で結ぶ。
+    /// 押されたら選択を解除し、選択中に押して外そうとしても「すべて」のままにする。
+    /// </summary>
+    public bool HasNoCategoryFilter
+    {
+        get => _checkedCategoryCount == 0;
+        set
+        {
+            if (value)
+                ClearCategoryFilters();
+            RaisePropertyChanged(nameof(HasNoCategoryFilter));
+        }
     }
 
     // the list binds with IsAsync=True, so the view is first read on a pool thread while the search timer
@@ -171,15 +201,26 @@ public class SearchViewModel : ViewModel
         _name = name;
         ResultsCount = 0;
 
-        CategoryFilters = new[]
+        // よく探す順に並べる。メディアはサウンド・動画・フォントに分けて選べるようにしている
+        CategoryFilters = new (EAssetCategory Category, string Key, string Fallback)[]
         {
-            EAssetCategory.Texture, EAssetCategory.Materials, EAssetCategory.Mesh, EAssetCategory.Animation,
-            EAssetCategory.Blueprints, EAssetCategory.Data, EAssetCategory.Media, EAssetCategory.Particle,
-            EAssetCategory.Level, AssetCategoryGuesser.Unknown
-        }.Select(c => new CategoryFilterOption
+            (EAssetCategory.Blueprints, "UI_Blueprint", "Blueprint"),
+            (EAssetCategory.Materials, "UI_Material", "Material"),
+            (EAssetCategory.Texture, "UI_Texture", "Texture"),
+            (EAssetCategory.Mesh, "UI_Mesh", "Mesh"),
+            (EAssetCategory.Animation, "UI_Animation", "Animation"),
+            (EAssetCategory.Level, "UI_AssetKind_Level", "Level"),
+            (EAssetCategory.Audio, "UI_Sound", "Sound"),
+            (EAssetCategory.Video, "UI_AssetKind_Video", "Video"),
+            (EAssetCategory.Font, "UI_AssetKind_Font", "Font"),
+            (EAssetCategory.Particle, "UI_AssetKind_Particle", "Particle"),
+            (EAssetCategory.Data, "UI_AssetKind_Data", "Data"),
+            (AssetCategoryGuesser.Unknown, "UI_AssetKind_Other", "Other")
+        }.Select(x => new CategoryFilterOption
         {
-            Category = c,
-            Header = c == AssetCategoryGuesser.Unknown ? "Other" : c.ToString()
+            Category = x.Category,
+            ResourceKey = x.Key,
+            FallbackHeader = x.Fallback
         }).ToArray();
 
         foreach (var option in CategoryFilters)
@@ -194,6 +235,7 @@ public class SearchViewModel : ViewModel
             return;
 
         CheckedCategoryCount = CategoryFilters.Count(x => x.IsChecked);
+        RaisePropertyChanged(nameof(CategorySummary));
         RefreshFilter();
     }
 
@@ -208,11 +250,22 @@ public class SearchViewModel : ViewModel
         _isUpdatingCategories = false;
 
         CheckedCategoryCount = 0;
+        RaisePropertyChanged(nameof(CategorySummary));
         RefreshFilter();
     }
 
-    // base categories are CategoryBase + (n << 16), so the high word is a small index
-    private static uint CategoryBit(EAssetCategory category) => 1u << (int) ((uint) category >> 16);
+    // base categories are CategoryBase + (n << 16), so the high word is a small index (12 at most)
+    private static uint CategoryBit(EAssetCategory category)
+    {
+        // メディアだけは小分類ごとに別のビット (16 以降) を使う。小分類の付かないメディアはサウンド扱い
+        if (category.IsOfCategory(EAssetCategory.Media))
+        {
+            var sub = (uint) category & 0xFFFF;
+            return 1u << (16 + (int) (sub == 0 ? (uint) EAssetCategory.Audio & 0xFFFF : sub));
+        }
+
+        return 1u << (int) ((uint) category >> 16);
+    }
 
     public void RefreshFilter()
     {
@@ -331,7 +384,7 @@ public class SearchViewModel : ViewModel
         if (HasRegexEnabled) options.Add("regex");
         if (HasMatchCaseEnabled) options.Add("match case");
         if (CategoryFilters.Any(x => x.IsChecked))
-            options.Add("types: " + string.Join("/", CategoryFilters.Where(x => x.IsChecked).Select(x => x.Header)));
+            options.Add("types: " + string.Join("/", CategoryFilters.Where(x => x.IsChecked).Select(x => x.FallbackHeader)));
         if (_excludes.Length > 0) options.Add("excluding: " + string.Join(" ", _excludes));
         return $"'{FilterText}'" + (options.Count > 0 ? $" ({string.Join(", ", options)})" : string.Empty);
     }
