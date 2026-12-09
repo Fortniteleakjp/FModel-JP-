@@ -209,6 +209,11 @@
     <system:String x:Key="UI_LeftSwitchOnAssetTab">アセットタブを左へ切り替え</system:String>
     <system:String x:Key="UI_LeftSwitchOnDirectoryTab">ディレクトリタブを左へ切り替え</system:String>
     <system:String x:Key="UI_Length">長さ</system:String>
+    <system:String x:Key="UI_NoThumbnails">サムネイルなし</system:String>
+    <system:String x:Key="UI_MeshThumbnailsOnHover">メッシュはホバー時にサムネイル表示</system:String>
+    <system:String x:Key="UI_AllThumbnails">すべてサムネイル表示</system:String>
+    <system:String x:Key="UI_FilePropertiesShortcut">ファイルのプロパティ ({0})</system:String>
+    <system:String x:Key="UI_AssetsExplorerShortcut">アセットエクスプローラー ({0})</system:String>
     <system:String x:Key="UI_ListView">リスト表示</system:String>
     <system:String x:Key="UI_Load">読み込む</system:String>
     <system:String x:Key="UI_LoadingMode">読み込み方式</system:String>
@@ -306,6 +311,7 @@
     <system:String x:Key="UI_Preview">プレビュー</system:String>
     <system:String x:Key="UI_PreviewAnimations">アニメーションをプレビュー</system:String>
     <system:String x:Key="UI_PreviewMaterials">マテリアルをプレビュー</system:String>
+    <system:String x:Key="UI_Section3DViewer">3D ビューア</system:String>
     <system:String x:Key="UI_PreviewMaxTextureSize">プレビューの最大テクスチャサイズ</system:String>
     <system:String x:Key="UI_PreviewNewExplorerSystem">新しいエクスプローラーを試す</system:String>
     <system:String x:Key="UI_PreviewSkeletalMeshes">スケルタルメッシュをプレビュー</system:String>

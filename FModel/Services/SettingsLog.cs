@@ -26,7 +26,7 @@ public static class SettingsLog
     [
         "InterfaceLanguage", "AssetLanguage", "LoadingMode", "AesReload", "ReadScriptData", "ReadShaderMaps",
         "MaxExportPerPage", "KeepDirectoryStructure", "ShowDecompileOption",
-        "FeaturePreviewNewAssetExplorer", "PreviewTexturesAssetExplorer", "ExplorerViewMode", "ConvertAudioOnBulkExport",
+        "ExplorerPreviewMode", "ExplorerViewMode", "ConvertAudioOnBulkExport",
         "DecompileLua", "MeshExportFormat", "TextureExportFormat", "MaterialExportFormat",
         "CurrentDir.UeVersion", "CurrentDir.TexturePlatform"
     ];

@@ -209,6 +209,11 @@
     <system:String x:Key="UI_LeftSwitchOnAssetTab">Left Switch on Asset Tab</system:String>
     <system:String x:Key="UI_LeftSwitchOnDirectoryTab">Left Switch on Directory Tab</system:String>
     <system:String x:Key="UI_Length">Length</system:String>
+    <system:String x:Key="UI_NoThumbnails">No Thumbnails</system:String>
+    <system:String x:Key="UI_MeshThumbnailsOnHover">Mesh Thumbnails On Hover</system:String>
+    <system:String x:Key="UI_AllThumbnails">All Thumbnails</system:String>
+    <system:String x:Key="UI_FilePropertiesShortcut">File Properties ({0})</system:String>
+    <system:String x:Key="UI_AssetsExplorerShortcut">Assets Explorer ({0})</system:String>
     <system:String x:Key="UI_ListView">List View</system:String>
     <system:String x:Key="UI_Load">Load</system:String>
     <system:String x:Key="UI_LoadingMode">Loading Mode</system:String>
@@ -306,6 +311,7 @@
     <system:String x:Key="UI_Preview">Preview</system:String>
     <system:String x:Key="UI_PreviewAnimations">Preview Animations</system:String>
     <system:String x:Key="UI_PreviewMaterials">Preview Materials</system:String>
+    <system:String x:Key="UI_Section3DViewer">3D VIEWER</system:String>
     <system:String x:Key="UI_PreviewMaxTextureSize">Preview Max Texture Size</system:String>
     <system:String x:Key="UI_PreviewNewExplorerSystem">Preview New Explorer System</system:String>
     <system:String x:Key="UI_PreviewSkeletalMeshes">Preview Skeletal Meshes</system:String>
