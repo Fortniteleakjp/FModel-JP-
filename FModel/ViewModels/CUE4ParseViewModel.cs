@@ -1957,7 +1957,7 @@ public partial class CUE4ParseViewModel : ViewModel
                 }
                 if (document is null) return false;
 
-                Application.Current.Dispatcher.Invoke(() => new WidgetDesignerWindow(document).Show());
+                Application.Current.Dispatcher.Invoke(() => WidgetDesignerWindow.Open(document));
                 return true;
             }
             case UWorld when isNone && UserSettings.Default.PreviewWorlds:

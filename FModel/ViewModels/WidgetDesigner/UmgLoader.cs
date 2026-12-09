@@ -102,7 +102,7 @@ public sealed partial class UmgLoader
         var cdo = generatedClass is UStruct ? package.GetExports().FirstOrDefault(e => e.Name.StartsWith("Default__", StringComparison.Ordinal) && e.ExportType == generatedClass.Name) : null;
         var mode = cdo != null ? Enum(cdo, "DesignSizeMode") : null;
         _document.SizeMode = mode;
-        if (cdo != null && cdo.TryGetValue(out FVector2D size, "DesignTimeSize") && mode is "Custom" or "CustomOnScreen")
+        if (cdo != null && cdo.TryGetValue(out FVector2D size, "DesignTimeSize") && mode is "Custom" or "CustomOnScreen" && size.X > 0 && size.Y > 0)
         {
             _document.DesignSize = new Size(size.X, size.Y);
             return;

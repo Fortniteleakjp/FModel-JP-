@@ -46,6 +46,8 @@ public sealed class UmgCanvasPanel : Panel
     }
 
     private static double Finite(double value) => double.IsInfinity(value) ? 1920 : value;
+    private static double Positive(double value) => double.IsNaN(value) || double.IsInfinity(value) ? 0 : Math.Max(0, value);
+    private static double Coordinate(double value) => double.IsNaN(value) || double.IsInfinity(value) ? 0 : value;
 
     protected override Size ArrangeOverride(Size finalSize)
     {
@@ -60,7 +62,10 @@ public sealed class UmgCanvasPanel : Panel
 
     public static Rect ComputeRect(UmgSlot slot, Size desired, Size parent)
     {
-        var size = slot.AutoSize ? desired : new Size(slot.Right, slot.Bottom);
+        // offsets can be saved with a negative size (SizeX/SizeY < 0), which a WPF Size refuses:
+        // like SConstraintCanvas the raw size still places the child, only the arranged size is clamped
+        var sizeWidth = slot.AutoSize ? desired.Width : slot.Right;
+        var sizeHeight = slot.AutoSize ? desired.Height : slot.Bottom;
         double x, y, width, height;
 
         if (slot.AnchorMin.X != slot.AnchorMax.X)
@@ -70,8 +75,8 @@ public sealed class UmgCanvasPanel : Panel
         }
         else
         {
-            x = parent.Width * slot.AnchorMin.X + slot.Left - size.Width * slot.Alignment.X;
-            width = size.Width;
+            x = parent.Width * slot.AnchorMin.X + slot.Left - sizeWidth * slot.Alignment.X;
+            width = sizeWidth;
         }
 
         if (slot.AnchorMin.Y != slot.AnchorMax.Y)
@@ -81,11 +86,11 @@ public sealed class UmgCanvasPanel : Panel
         }
         else
         {
-            y = parent.Height * slot.AnchorMin.Y + slot.Top - size.Height * slot.Alignment.Y;
-            height = size.Height;
+            y = parent.Height * slot.AnchorMin.Y + slot.Top - sizeHeight * slot.Alignment.Y;
+            height = sizeHeight;
         }
 
-        return new Rect(x, y, Math.Max(0, width), Math.Max(0, height));
+        return new Rect(Coordinate(x), Coordinate(y), Positive(width), Positive(height));
     }
 }
 
