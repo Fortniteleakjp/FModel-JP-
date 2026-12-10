@@ -1,20 +1,16 @@
-﻿using System;
-using System.Collections.Concurrent;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using CUE4Parse.FileProvider;
 using CUE4Parse.FileProvider.Vfs;
-using CUE4Parse.UE4.VirtualFileSystem;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Objects.UObject;
+using CUE4Parse.UE4.VirtualFileSystem;
 using FModel.Settings;
 using Serilog;
 using SkiaSharp;
@@ -28,19 +24,13 @@ namespace FModel.Services;
 /// path は DAv2 そのものなら <c>fn/{version}/AthenaItemShopOfferDisplayData:{dav2 名小文字}/store_image[{ContextualPresentations の番号}]</c>、
 /// アイテムのロッカー画像なら <c>fn/{version}/{BackendType}:{itemid小文字}/locker_preview_image</c>。
 /// 未リリースのアイテム (動的 pak に入っているもの) はその pak の AES キーを足さないと 404 になる。
-/// ReleaseKey はリリースごとに変わるので、起動のたびに fljpapi から最新の DefaultGame.ini を取って
-/// [EpicCosmoService] の ReleaseKey / Prod を読む (取れなければ前回値を使う)。
+/// ReleaseKey と配信先は、読み込んでいるゲームの DefaultGame.ini の [EpicCosmoService] (ReleaseKey / Prod) から読む。
+/// そのため鍵は常に読み込んだビルドと一致し、外部 API にも依存しない。通信は <see cref="ViewModels.ApiEndpoints.CosmoApiEndpoint"/>。
 /// </summary>
 public static partial class CosmoImageService
 {
-    private const string DefaultBaseUrl = "https://cosmo.fdeb.live.use1a.on.epicgames.com/v1/item/";
-    private const string DefaultGameIniUrl = "https://fljpapi.jp/api/v1/export?path=FortniteGame%2FConfig%2FDefaultGame.ini";
-    private static string _baseUrl = DefaultBaseUrl;
-    private static Task _releaseKeyRefresh = Task.CompletedTask;
+    private const string CosmoSection = "EpicCosmoService";
 
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(10) };
-    // URL → PNG (取得できなかったものは null を入れて同じ URL を何度も叩かない)
-    private static readonly ConcurrentDictionary<string, byte[]> Cache = new();
     private static readonly object IndexLock = new();
     private static IFileProvider _indexedProvider;
     private static Dictionary<string, string> _itemIndex;
@@ -78,8 +68,9 @@ public static partial class CosmoImageService
     public static string LockerImagePath(string version, string backendType, string itemId) =>
         $"fn/{version}/{backendType}:{itemId.ToLowerInvariant()}/locker_preview_image";
 
+    /// <param name="baseUrl">DefaultGame.ini の Prod ("https://cosmo.fdeb.live.use1a.on.epicgames.com/v1/item/")</param>
     /// <param name="aesKey">アセットが暗号化 pak にあるときはその AES キー。無ければ null</param>
-    public static string BuildUrl(string path, string releaseKey, byte[] aesKey = null)
+    public static string BuildUrl(string baseUrl, string path, string releaseKey, byte[] aesKey = null)
     {
         var key = DecodeBase64(releaseKey);
         aesKey ??= [];
@@ -89,58 +80,28 @@ public static partial class CosmoImageService
         key.CopyTo(input, pathLength);
         aesKey.CopyTo(input, pathLength + key.Length);
         var hash = Convert.ToBase64String(SHA256.HashData(input)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
-        return _baseUrl + hash + "/png";
+        return baseUrl.TrimEnd('/') + "/" + hash + "/png";
     }
 
-    /// <summary>起動時に呼ぶ。DefaultGame.ini の [EpicCosmoService] から ReleaseKey と配信 URL を取り直す</summary>
-    public static void StartReleaseKeyRefresh() => _releaseKeyRefresh = Task.Run(RefreshReleaseKeyAsync);
-
-    private static async Task RefreshReleaseKeyAsync()
+    /// <summary>読み込んでいるゲームの DefaultGame.ini の [EpicCosmoService] から ReleaseKey と Prod を読む。無ければ null</summary>
+    public static (string ReleaseKey, string BaseUrl)? GetCosmoSettings(IFileProvider provider)
     {
-        try
-        {
-            var ini = await Client.GetStringAsync(DefaultGameIniUrl).ConfigureAwait(false);
-            var (releaseKey, prod) = ParseCosmoSection(ini);
-            if (!string.IsNullOrEmpty(prod) && Uri.TryCreate(prod, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
-                _baseUrl = prod.EndsWith('/') ? prod : prod + "/";
-            if (string.IsNullOrEmpty(releaseKey))
-            {
-                Log.Warning("Cosmo: ReleaseKey was not found in DefaultGame.ini, keeping {Key}", UserSettings.Default.CosmoReleaseKey);
-                return;
-            }
-            DecodeBase64(releaseKey); // 壊れた値で上書きしない
-            if (releaseKey != UserSettings.Default.CosmoReleaseKey)
-                Log.Information("Cosmo: ReleaseKey updated {Old} -> {New}", UserSettings.Default.CosmoReleaseKey, releaseKey);
-            UserSettings.Default.CosmoReleaseKey = releaseKey;
-        }
-        catch (Exception e)
-        {
-            Log.Warning(e, "Cosmo: could not fetch the ReleaseKey, keeping {Key}", UserSettings.Default.CosmoReleaseKey);
-        }
+        var config = provider?.DefaultGame;
+        if (config == null) return null;
+
+        var releaseKey = GetConfigValue(config, "ReleaseKey");
+        var baseUrl = GetConfigValue(config, "Prod");
+        if (string.IsNullOrEmpty(releaseKey) || string.IsNullOrEmpty(baseUrl) ||
+            !Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            return null;
+        return (releaseKey, baseUrl);
     }
 
-    public static (string ReleaseKey, string Prod) ParseCosmoSection(string ini)
+    private static string GetConfigValue(CustomConfigIni config, string key)
     {
-        string releaseKey = null, prod = null;
-        var inSection = false;
-        foreach (var raw in ini.Split('\n'))
-        {
-            var line = raw.Trim();
-            if (line.StartsWith('['))
-            {
-                if (inSection) break;
-                inSection = line.Equals("[EpicCosmoService]", StringComparison.OrdinalIgnoreCase);
-                continue;
-            }
-            if (!inSection) continue;
-            var eq = line.IndexOf('=');
-            if (eq <= 0) continue;
-            var name = line[..eq].Trim();
-            var value = line[(eq + 1)..].Trim().Trim('"');
-            if (name.Equals("ReleaseKey", StringComparison.OrdinalIgnoreCase)) releaseKey = value;
-            else if (name.Equals("Prod", StringComparison.OrdinalIgnoreCase)) prod = value;
-        }
-        return (releaseKey, prod);
+        var values = new List<string>();
+        config.EvaluatePropertyValues(CosmoSection, key, values);
+        return values.LastOrDefault()?.Trim().Trim('"');
     }
 
     /// <summary>
@@ -154,10 +115,9 @@ public static partial class CosmoImageService
             var name = displayAsset?.Name;
             var itemId = GetItemId(name);
             if (itemId == null) return null;
-            // 起動直後に開いたときは取得を少し待つ
-            if (!_releaseKeyRefresh.IsCompleted) _releaseKeyRefresh.Wait(TimeSpan.FromSeconds(15));
-            var releaseKey = UserSettings.Default.CosmoReleaseKey?.Trim();
-            if (string.IsNullOrEmpty(releaseKey)) return null;
+            // DefaultGame.ini に [EpicCosmoService] が無いゲーム・ビルドでは何もしない (通信もしない)
+            if (GetCosmoSettings(displayAsset.Owner?.Provider) is not { } settings) return null;
+            var (releaseKey, baseUrl) = settings;
 
             var version = GetVersion();
             if (version == null)
@@ -171,14 +131,14 @@ public static partial class CosmoImageService
             if (!itemId.StartsWith("Bundle_", StringComparison.OrdinalIgnoreCase))
                 paths.AddRange(GetBackendTypes(itemId, displayAsset.Owner?.Provider).Select(type => LockerImagePath(version, type, itemId)));
 
+            var api = ApplicationService.ApiEndpointView.CosmoApi;
             foreach (var path in paths)
             {
                 // 暗号化 pak のものは AES キー込みで、念のためキー無しも試す
                 foreach (var key in aesKey != null ? new[] { aesKey, null } : new byte[][] { null })
                 {
-                    var url = BuildUrl(path, releaseKey, key);
-                    var png = Cache.GetOrAdd(url, Download);
-                    if (png == null) continue;
+                    var url = BuildUrl(baseUrl, path, releaseKey, key);
+                    if (api.GetImage(url) is not { } png) continue;
                     Log.Information("Cosmo: {Path} (aes: {Aes}) -> {Url}", path, key != null, url);
                     return SKBitmap.Decode(png);
                 }
@@ -204,22 +164,6 @@ public static partial class CosmoImageService
             !vfsProvider.Keys.TryGetValue(reader.EncryptionKeyGuid, out var key) || key == null || key.IsDefault)
             return null;
         return key.Key;
-    }
-
-    private static byte[] Download(string url)
-    {
-        try
-        {
-            using var response = Client.GetAsync(url).GetAwaiter().GetResult();
-            if (response.StatusCode != HttpStatusCode.OK) return null;
-            var bytes = response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
-            return bytes.Length > 0 ? bytes : null;
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
-        {
-            Log.Warning(e, "Cosmo: request failed {Url}", url);
-            return null;
-        }
     }
 
     private static byte[] DecodeBase64(string value)
