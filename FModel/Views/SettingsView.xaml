@@ -59,6 +59,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -418,6 +419,21 @@
                     <TextBox Grid.Row="27" Grid.Column="2" Grid.ColumnSpan="5" Margin="0 0 0 5" IsReadOnly="True" VerticalContentAlignment="Center"
                              ToolTip="{DynamicResource UI_McpServerCommandDescription}"
                              Text="{x:Static mcp:McpHost.ClientCommand}" />
+
+                    <TextBlock Grid.Row="28" Grid.Column="0" Text="{DynamicResource UI_CosmoReleaseKey}" VerticalAlignment="Center" Margin="0 0 0 5"
+                               ToolTip="{DynamicResource UI_CosmoReleaseKeyDescription}"
+                               Visibility="{Binding DataContext.CUE4Parse.Provider.ProjectName,
+                                            RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type local:Views.SettingsView}},
+                                            Converter={x:Static converters:ProjectNameToVisibilityConverter.Instance},
+                                            ConverterParameter='FortniteGame'}" />
+                    <TextBox Grid.Row="28" Grid.Column="2" Grid.ColumnSpan="5" Margin="0 0 0 5"
+                             VerticalContentAlignment="Center" IsReadOnly="True"
+                             ToolTip="{DynamicResource UI_CosmoReleaseKeyDescription}"
+                             Text="{Binding CosmoReleaseKey, Source={x:Static local:Settings.UserSettings.Default}, Mode=OneWay}"
+                             Visibility="{Binding DataContext.CUE4Parse.Provider.ProjectName,
+                                          RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type local:Views.SettingsView}},
+                                          Converter={x:Static converters:ProjectNameToVisibilityConverter.Instance},
+                                          ConverterParameter='FortniteGame'}" />
                 </Grid>
             </DataTemplate>
             <DataTemplate x:Key="CreatorTemplate">

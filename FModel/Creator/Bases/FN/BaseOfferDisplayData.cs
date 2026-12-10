@@ -6,6 +6,7 @@ using CUE4Parse.UE4.Assets.Exports.Material;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Objects.UObject;
+using FModel.Services;
 using SkiaSharp;
 
 namespace FModel.Creator.Bases.FN;
@@ -27,8 +28,9 @@ public class BaseOfferDisplayData : UCreator
 
         SKBitmap companionIcon = null;
         var companionIconChecked = false;
-        foreach (var context in contextualPresentations)
+        for (var index = 0; index < contextualPresentations.Length; index++)
         {
+            var context = contextualPresentations[index];
             // New display assets reference textures directly; older ones use a material.
             var preview = GetImage(context, "FullTileOverrideRenderImage") ?? GetImage(context, "RenderImage");
             if (preview != null)
@@ -50,6 +52,15 @@ public class BaseOfferDisplayData : UCreator
             // Some companion offers contain only a stale placeholder. Prefer their item icon.
             if (offerImage?.Preview == null)
             {
+                // 42.30 以降のショップ画像は cosmo から配信される (store_image[番号])。ローカルに無ければまずそれを取る
+                if (CosmoImageService.TryGetOfferImage(Object, index) is { } cosmoImage)
+                {
+                    offerImage ??= new BaseMaterialInstance(Object, Style);
+                    offerImage.Preview = cosmoImage;
+                    _offerImages.Add(offerImage);
+                    continue;
+                }
+
                 if (!companionIconChecked)
                 {
                     companionIcon = GetCompanionIcon();

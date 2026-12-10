@@ -27,6 +27,8 @@
     <system:String x:Key="UI_Athena">Athena</system:String>
     <system:String x:Key="UI_AthenaBattlePassLevel">Athena Battle Pass Level</system:String>
     <system:String x:Key="UI_AthenaProfileName">Athena Profile Name</system:String>
+    <system:String x:Key="UI_CosmoReleaseKey">Shop Image ReleaseKey</system:String>
+    <system:String x:Key="UI_CosmoReleaseKeyDescription">Base64 ReleaseKey used to fetch shop images of NewDisplayAssets (DAv2_*) from cosmo. It changes with every Fortnite release, so it is fetched from the latest DefaultGame.ini ([EpicCosmoService]) at every startup.</system:String>
     <system:String x:Key="UI_AthenaQueueCount">Queued: </system:String>
     <system:String x:Key="UI_AthenaQueueDuplicateMessage">{0} selected cosmetics are already in the Athena queue and were not added.</system:String>
     <system:String x:Key="UI_AthenaQueueDuplicateTitle">Already in Athena Queue</system:String>

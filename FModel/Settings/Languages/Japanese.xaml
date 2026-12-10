@@ -27,6 +27,8 @@
     <system:String x:Key="UI_Athena">Athena</system:String>
     <system:String x:Key="UI_AthenaBattlePassLevel">Athena バトルパスレベル</system:String>
     <system:String x:Key="UI_AthenaProfileName">Athena プロファイル名</system:String>
+    <system:String x:Key="UI_CosmoReleaseKey">ショップ画像 ReleaseKey</system:String>
+    <system:String x:Key="UI_CosmoReleaseKeyDescription">NewDisplayAssets (DAv2_*) のショップ画像を cosmo から取得するための ReleaseKey (Base64)。Fortnite のリリースごとに変わるため、起動のたびに最新の DefaultGame.ini ([EpicCosmoService]) から取得します。</system:String>
     <system:String x:Key="UI_AthenaQueueCount">キュー件数: </system:String>
     <system:String x:Key="UI_AthenaQueueDuplicateMessage">選択したコスメティックのうち {0} 件はすでに Athena キューに存在するため、追加されませんでした。</system:String>
     <system:String x:Key="UI_AthenaQueueDuplicateTitle">すでにキューに存在します</system:String>

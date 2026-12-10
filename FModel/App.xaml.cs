@@ -195,6 +195,7 @@ public partial class App
         Log.Information("{OS}", GetOperatingSystemProductName());
         Log.Information("{RuntimeVer}", RuntimeInformation.FrameworkDescription);
         Log.Information("Culture {SysLang}", CultureInfo.CurrentCulture);
+        Services.CosmoImageService.StartReleaseKeyRefresh();
         foreach (var message in settingsMessages)
             Log.Warning("{Message}", message);
         SettingsLog.LogStartup();

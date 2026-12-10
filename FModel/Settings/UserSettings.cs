@@ -264,6 +264,14 @@ public sealed class UserSettings : ViewModel
         set => SetProperty(ref _athenaProfileId, value);
     }
 
+    private string _cosmoReleaseKey = "JfgTxm/1gVSEwXTZx1a2zVq3rt5QOpq8/DSDQUv/Jfc=";
+    /// <summary>cosmo のショップ画像 URL を作る ReleaseKey (Base64)。Fortnite のリリースごとに変わる。</summary>
+    public string CosmoReleaseKey
+    {
+        get => _cosmoReleaseKey;
+        set => SetProperty(ref _cosmoReleaseKey, value);
+    }
+
     private int _athenaBattlePassLevel = 1;
     public int AthenaBattlePassLevel
     {
