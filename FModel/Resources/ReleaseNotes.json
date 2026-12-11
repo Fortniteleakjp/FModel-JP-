@@ -1,6 +1,108 @@
 {
   "releases": [
     {
+      "version": "6.12.0.0",
+      "tag": "6.12.0.0",
+      "date": "2026-12-11",
+      "title": {
+        "en": "Changed Files List, Asset Type Search Filter and More MCP Tools",
+        "ja": "前のビルドから変更されたファイルの一覧・検索の種類絞り込み・MCP のツール追加"
+      },
+      "changes": [
+        {
+          "type": "Added",
+          "text": {
+            "en": "Changed files (Fortnite): \"Changed Files\" in the menu bar (Ctrl+Shift+D) lists the files added, modified and removed since the previous build, from FLJP API. Select a file to see its changed lines, filter by kind and path, double-click to go to the file, compare it side by side, copy the paths, or rebuild the package tree with only the listed files.",
+            "ja": "変更されたファイルの一覧（Fortnite）: メニューバーの「変更されたファイル」（Ctrl+Shift+D）で、一つ前のビルドから追加・変更・削除されたファイルを一覧できます（FLJP API から取得）。ファイルを選ぶと変わった行を表示します。種類とパスでの絞り込み、ダブルクリックでファイルへ移動、左右に並べた比較、パスのコピー、表示中のファイルだけでパッケージのツリーを作り直すことができます。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "Search window: a drop-down on both the path and reference tabs filters by asset type, several at once. Media is now split into Sound, Video and Font.",
+            "ja": "検索ウインドウ: パス検索と参照の両方のタブに、アセットの種類で絞り込むドロップダウンを追加しました（複数選択可）。「メディア」は「サウンド」「動画」「フォント」に分けました。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "Fortnite shop images (NewDisplayAssets, DAv2_*) that aren't in the game files are fetched from cosmo. The key and the address are read from the loaded game's DefaultGame.ini, nothing has to be set up.",
+            "ja": "Fortnite のショップ画像（NewDisplayAssets の DAv2_*）がゲーム内に入っていないとき、配信元（cosmo）から取得して表示します。キーと配信先は読み込んでいるゲームの DefaultGame.ini から読むため、設定は必要ありません。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "MCP: 7 new tools. find_member_usages (who calls, reads, writes, binds or overrides a Blueprint member), find_audio_usages (Wwise events playing a sound and the packages using them), diff_asset (changed lines of an asset between two sessions), game_info (UE version, archive and AES key diagnostics), search_mappings (types, properties and enum values), read_table (data and curve tables, with CSV output) and list_level_actors (actors placed in a level).",
+            "ja": "MCP: ツールを 7 つ追加しました。find_member_usages（Blueprint の関数・変数の使用箇所）、find_audio_usages（音を鳴らす Wwise イベントとそれを使うパッケージ）、diff_asset（2 つのセッション間でのアセットの中身の差分）、game_info（UE バージョンのずれ・アーカイブ・AES キーの診断）、search_mappings（マッピングの型・プロパティ・列挙値の検索）、read_table（データテーブル・カーブテーブルの表示と CSV 出力）、list_level_actors（レベルに置かれたアクターの一覧）。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "From upstream FModel: mesh and material thumbnails in the asset explorer, with three modes (no thumbnails, meshes on hover, all thumbnails; on hover is recommended for lower end PCs), and new or updated games (Delta Force Mobile, Cinder City, PUBG: BATTLEGROUNDS, PUBG MOBILE and more).",
+            "ja": "本家 FModel の新機能を取り込みました：アセットエクスプローラーのメッシュ・マテリアルのサムネイル（「サムネイルなし」「メッシュはホバー時にサムネイル表示」「すべてサムネイル表示」の 3 段階。性能の低い PC ではホバー時がおすすめです）、対応ゲームの追加・更新（Delta Force Mobile、Cinder City、PUBG: BATTLEGROUNDS、PUBG MOBILE ほか）。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "MCP: find_references can list soft dependencies (direction=soft_dependencies) and finds referencers in games using paks or loose files too. Long searches go on in the background and return their progress after 30 seconds; call again with the same arguments for the result.",
+            "ja": "MCP: find_references でソフト参照の一覧（direction=soft_dependencies）を取れるようにし、参照元を pak・ルーズファイルのゲームでも調べられるようにしました。時間のかかる検索は裏で続け、30 秒で終わらなければ途中経過を返します（同じ引数でもう一度呼ぶと結果が返ります）。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "\"Compare With Previous Version\" uses FLJP API first and falls back to api.fortniteapi.com. Hotfix translations are also taken from FLJP API first.",
+            "ja": "「一つ前のバージョンと比較」は、まず FLJP API から差分を取得し、取得できないときは従来どおり api.fortniteapi.com と比べるようにしました。ホットフィックスの翻訳も FLJP API から先に取得します。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "Reference Viewer cards look like the tiles of the asset explorer, and the widget designer reuses the window that is already open.",
+            "ja": "参照ビューアのカードをアセットエクスプローラーのタイル表示と同じ見た目にしました。ウィジェットデザイナーは、すでに開いているウィンドウを使って表示します。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "From upstream FModel: the new asset explorer is always used, so its switch in the top right is gone, and BC textures are decoded faster.",
+            "ja": "本家の変更: 新しいアセットエクスプローラーを常に使うようになり、右上の切り替えスイッチがなくなりました。BC 形式のテクスチャのデコードも速くなりました。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "Fortnite mapping generation could not find the generator bundled in the MappingsGenerator folder of the ZIP. Nothing else has to be installed with the ZIP; the generator (fnexportAPIv2's UEFNStaticMappingsGenerator.exe and RowStructInferrer.exe) isn't included when only FModel.exe is downloaded.",
+            "ja": "ZIP の MappingsGenerator フォルダーに同梱した生成器を見つけられず、Fortnite のマッピングを生成できないことがあった問題を修正しました。ZIP 版なら別途インストールは不要です。生成器（fnexportAPIv2 の UEFNStaticMappingsGenerator.exe と RowStructInferrer.exe）は、FModel.exe だけをダウンロードした場合は含まれません。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "Table Viewer: the times and values of curve tables with simple curves were all 0.",
+            "ja": "テーブルビューア: 単純なカーブ（SimpleCurves）のカーブテーブルで、時間と値がすべて 0 になる問題を修正しました。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "Widget Designer: widget blueprints with negative slot offsets failed to open.",
+            "ja": "ウィジェットデザイナー: スロットのオフセットが負のウィジェット BP を開くとエラーになる問題を修正しました。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "Ctrl+clicking a path in the JSON failed when the referenced file doesn't exist; it now only logs a warning.",
+            "ja": "JSON 表示のパスを Ctrl＋クリックしたとき、参照先のファイルが無いとエラーになる問題を修正しました（ログに警告を出すだけにしました）。"
+          }
+        }
+      ]
+    },
+    {
       "version": "6.11.0.0",
       "tag": "6.11.0.0",
       "date": "2026-12-01",
