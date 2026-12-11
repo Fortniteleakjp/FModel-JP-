@@ -173,12 +173,19 @@ jobs:
           }
 
       - name: Prepare Release Notes
+        id: release_notes
         shell: pwsh
         run: |
           $version = "${{ steps.package_version.outputs.version }}"
           $notesPath = Join-Path "${{ github.workspace }}" ".github/release-notes/$version.md"
+          $title = ""
           if (Test-Path -LiteralPath $notesPath) {
             $body = (Get-Content -LiteralPath $notesPath -Raw -Encoding utf8).TrimEnd()
+            # 見出し「# FModel-JP 6.12.0.0 — 名前」の名前をリリース名に付ける
+            $heading = ($body -split "`n", 2)[0].Trim()
+            if ($heading -match '^#\s.*?\s—\s(.+)$') {
+              $title = " — " + $Matches[1].Trim()
+            }
           } else {
             $body = "初回の場合、下の ZIP をダウンロードして展開するか、FModel.exe を直接ダウンロードしてください。"
           }
@@ -189,13 +196,14 @@ jobs:
           Build: `${{ github.sha }}`
           '@
           $body | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP "fmodel-release-notes.md") -Encoding utf8
+          "title=$title" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Add Release
         id: release
         uses: ncipollo/release-action@v1.20.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          name: 'FModel-JP- v${{ steps.package_version.outputs.version }}'
+          name: 'FModel-JP- v${{ steps.package_version.outputs.version }}${{ steps.release_notes.outputs.title }}'
           tag: '${{ steps.package_version.outputs.version }}'
           commit: ${{ github.sha }}
           bodyFile: '${{ runner.temp }}/fmodel-release-notes.md'
