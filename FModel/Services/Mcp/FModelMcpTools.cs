@@ -228,6 +228,11 @@ public sealed class FModelMcpTools(FModelMcpService service)
     public Task<CallToolResult> ReadTable(string path, CancellationToken cancellationToken, string sessionId = Live, string objectName = "", string filter = "", string[] columns = null, bool curveKeys = false, bool writeCsv = false, int offset = 0, int limit = 50) =>
         Run("fmodel_read_table", () => service.ReadTable(sessionId, path, objectName, filter, columns, curveKeys, writeCsv, offset, limit, cancellationToken));
 
+    [McpServerTool(Name = "fmodel_list_level_actors", ReadOnly = true, OpenWorld = false),
+     Description("FModel JP: list the actors placed in a level (.umap) like FModel's world outliner: name, class, location, rotation and scale, plus counts per class and the streaming levels. filter matches actor names or classes, className matches a class exactly, includeProperties=true adds the actor's main properties. Only actors stored in this package are listed: World Partition cells and streaming levels are separate packages, call the tool on each of them.")]
+    public Task<CallToolResult> LevelActors(string path, CancellationToken cancellationToken, string sessionId = Live, string filter = "", string className = "", bool includeProperties = false, int offset = 0, int limit = 100) =>
+        Run("fmodel_list_level_actors", () => service.LevelActors(sessionId, path, filter, className, includeProperties, offset, limit, cancellationToken));
+
     [McpServerTool(Name = "fmodel_search_mappings", ReadOnly = true, OpenWorld = false),
      Description("FModel JP: search the classes, structs and enums of the mappings (.usmap/.jmap) loaded in a session, like FModel's mappings tab. query filters type names, property filters property names or enum values (matches lists them), kind=any|struct|enum. typeName returns one type's C++-like definition, its inheritance chain and the types directly derived from it. Names carry no A/U/F prefix.")]
     public Task<CallToolResult> SearchMappings(CancellationToken cancellationToken, string sessionId = Live, string query = "", string kind = "any", string property = "", string typeName = "", int offset = 0, int limit = 100) =>

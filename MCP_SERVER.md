@@ -4,7 +4,7 @@ FModel JP に、AI アシスタント（Claude Desktop / Claude Code / Codex な
 
 - 参考実装: [plu1337/fmodel-mcp](https://github.com/plu1337/fmodel-mcp)（GPL-3.0。FModel と同じライセンス）
 - ソース: [`FModel/Services/Mcp/`](FModel/Services/Mcp/)（12 ファイル）+ [`FModel/Program.cs`](FModel/Program.cs)
-- ツール 47 個（参考実装の 34 個 + FModel JP 独自 13 個）、リソース 5 個、プロンプト 5 個
+- ツール 48 個（参考実装の 34 個 + FModel JP 独自 14 個）、リソース 5 個、プロンプト 5 個
 
 ---
 
@@ -193,7 +193,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | [`Services/Mcp/McpRelayInstaller.cs`](FModel/Services/Mcp/McpRelayInstaller.cs) | 埋め込んだ自己完結型中継を内容のハッシュ別に配置。実行中の中継を上書きしない |
 | [`Services/Mcp/McpRelay.cs`](FModel/Services/Mcp/McpRelay.cs) | stdio ⇄ 名前付きパイプの中継、`--launch` 時の FModel 起動 |
 | [`Services/Mcp/McpHost.cs`](FModel/Services/Mcp/McpHost.cs) | パイプの待ち受け、SDK サーバーの生成、ツール等の登録 |
-| [`Services/Mcp/FModelMcpTools.cs`](FModel/Services/Mcp/FModelMcpTools.cs) | **プロトコル境界**。47 ツールの宣言（名前・説明・注釈）、`Run()` による JSON 化とエラー分類 |
+| [`Services/Mcp/FModelMcpTools.cs`](FModel/Services/Mcp/FModelMcpTools.cs) | **プロトコル境界**。48 ツールの宣言（名前・説明・注釈）、`Run()` による JSON 化とエラー分類 |
 | [`Services/Mcp/McpWorkflowContent.cs`](FModel/Services/Mcp/McpWorkflowContent.cs) | AI 向けガイド（instructions）、リソース 5 個、プロンプト 5 個 |
 | [`Services/Mcp/FModelMcpService.cs`](FModel/Services/Mcp/FModelMcpService.cs) | 中核：セッション管理、アーカイブ、鍵、マッピング、共通補助（パス解決・ページング・エラー整形） |
 | [`Services/Mcp/FModelMcpService.SavedGames.cs`](FModel/Services/Mcp/FModelMcpService.SavedGames.cs) | FModel に保存済みのゲームの一覧と、それを追加セッションとして開く処理 |
@@ -267,6 +267,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | `find_audio_usages` 🆕 | [`AudioUsages`](FModel/Services/Mcp/FModelMcpService.Lookups.cs) | 音を使うアセット。Wwise イベントと、それをインポートするパッケージを 3 段上まで。画面の「音の使用箇所」と同じ検索 |
 | `search_mappings` 🆕 | [`SearchMappings`](FModel/Services/Mcp/FModelMcpService.GameInfo.cs) | 読み込み中のマッピングの型・プロパティ・列挙値を検索。`typeName` で C++ 風の定義と派生型 |
 | `read_table` 🆕 | [`ReadTable`](FModel/Services/Mcp/FModelMcpService.Tables.cs) | データテーブル・カーブテーブルを行と列で返す（画面のテーブルビューアと同じ）。絞り込み・列の指定、`writeCsv=true` で CSV を Output/MCP に出力 |
+| `list_level_actors` 🆕 | [`LevelActors`](FModel/Services/Mcp/FModelMcpService.World.cs) | レベルに置かれたアクターの名前・クラス・位置・回転・拡縮と、クラス別の件数、ストリーミングレベル（画面のワールドアウトライナーと同じ） |
 | `inspect_data_file` | [`InspectDataFile`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L309) | locres / locmeta / binaryConfig |
 | `decompile_blueprint` | [`DecompileBlueprint`](FModel/Services/Mcp/FModelMcpService.Code.cs#L16) | BP の擬似 C++ |
 | `recover_verse` 🆕 | [`RecoverVerse`](FModel/Services/Mcp/FModelMcpService.Code.cs#L57) | クック済み Verse からソースを復元（JP 独自） |
