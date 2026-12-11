@@ -40,8 +40,8 @@
         {
           "type": "Added",
           "text": {
-            "en": "From upstream FModel: mesh and material thumbnails in the asset explorer, with three modes (no thumbnails, meshes on hover, all thumbnails; on hover is recommended for lower end PCs), and new or updated games (Delta Force Mobile, Cinder City, PUBG: BATTLEGROUNDS, PUBG MOBILE and more).",
-            "ja": "本家 FModel の新機能を取り込みました：アセットエクスプローラーのメッシュ・マテリアルのサムネイル（「サムネイルなし」「メッシュはホバー時にサムネイル表示」「すべてサムネイル表示」の 3 段階。性能の低い PC ではホバー時がおすすめです）、対応ゲームの追加・更新（Delta Force Mobile、Cinder City、PUBG: BATTLEGROUNDS、PUBG MOBILE ほか）。"
+            "en": "From upstream FModel: mesh and material thumbnails in the asset explorer, with three modes (no thumbnails, meshes on hover, all thumbnails; on hover is recommended for lower end PCs), new or updated games (Delta Force Mobile, Cinder City, PUBG: BATTLEGROUNDS with the v44.2 name table, PUBG MOBILE with a new encryption key and more), and ASTC 5x5 textures in the 3D viewer.",
+            "ja": "本家 FModel の新機能を取り込みました：アセットエクスプローラーのメッシュ・マテリアルのサムネイル（「サムネイルなし」「メッシュはホバー時にサムネイル表示」「すべてサムネイル表示」の 3 段階。性能の低い PC ではホバー時がおすすめです）、対応ゲームの追加・更新（Delta Force Mobile、Cinder City、PUBG: BATTLEGROUNDS の v44.2 の名前の対応表、PUBG MOBILE の新しい暗号化キー ほか）、3D ビューアでの ASTC 5x5 形式のテクスチャの表示。"
           }
         },
         {
@@ -140,6 +140,20 @@
           "text": {
             "en": "From upstream FModel: names in assets saved by older editors (UE 4.2x) were misread when the game is set to UE5.8 or later, and the 3D viewer kept loading a level that streams a level already open above it.",
             "ja": "本家の修正: UE5.8 以降のゲームとして読み込んだとき、古いエディターで保存されたアセット（UE 4.2x）の名前を正しく読めない問題と、3D ビューアで、上の階層ですでに開いているレベルをストリーミングするレベルがあると、同じレベルを読み込み続ける問題を修正しました。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "From upstream FModel: the 3D viewer didn't open on PCs without the Segoe UI fonts, meshes with only disabled sections were skipped by previews and thumbnails, and Century: Age of Ashes could be decrypted incorrectly.",
+            "ja": "本家の修正: 3D ビューアが Segoe UI のフォントが入っていない PC で開けない問題、無効なセクションしかないメッシュがプレビューとサムネイルで飛ばされる問題、Century: Age of Ashes で復号の結果が正しくならないことがある問題を修正しました。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "Reference Viewer crashed when opened: it still used a shared style that upstream FModel removed.",
+            "ja": "参照ビューアを開くと、エラーで落ちる問題を修正しました。本家で共通の表示部品が削除されたのに、参照ビューアがそれを使い続けていました。"
           }
         }
       ]
