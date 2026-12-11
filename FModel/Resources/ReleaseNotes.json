@@ -40,8 +40,8 @@
         {
           "type": "Added",
           "text": {
-            "en": "From upstream FModel: mesh and material thumbnails in the asset explorer, with three modes (no thumbnails, meshes on hover, all thumbnails; on hover is recommended for lower end PCs), new or updated games (Delta Force Mobile, Cinder City, PUBG: BATTLEGROUNDS with the v44.2 name table, PUBG MOBILE with a new encryption key and more), and ASTC 5x5 textures in the 3D viewer.",
-            "ja": "本家 FModel の新機能を取り込みました：アセットエクスプローラーのメッシュ・マテリアルのサムネイル（「サムネイルなし」「メッシュはホバー時にサムネイル表示」「すべてサムネイル表示」の 3 段階。性能の低い PC ではホバー時がおすすめです）、対応ゲームの追加・更新（Delta Force Mobile、Cinder City、PUBG: BATTLEGROUNDS の v44.2 の名前の対応表、PUBG MOBILE の新しい暗号化キー ほか）、3D ビューアでの ASTC 5x5 形式のテクスチャの表示。"
+            "en": "From upstream FModel: mesh and material thumbnails in the asset explorer, with three modes (no thumbnails, meshes on hover, all thumbnails; on hover is recommended for lower end PCs; reloaded when a mappings file is dropped), new or updated games (Delta Force Mobile with its string tables, Cinder City, PUBG: BATTLEGROUNDS with the v44.2 name table, PUBG MOBILE with a new encryption key and more), and ASTC 5x5 textures in the 3D viewer.",
+            "ja": "本家 FModel の新機能を取り込みました：アセットエクスプローラーのメッシュ・マテリアルのサムネイル（「サムネイルなし」「メッシュはホバー時にサムネイル表示」「すべてサムネイル表示」の 3 段階。性能の低い PC ではホバー時がおすすめです。マッピングファイルをドロップすると読み直します）、対応ゲームの追加・更新（Delta Force Mobile とその文字列テーブル、Cinder City、PUBG: BATTLEGROUNDS の v44.2 の名前の対応表、PUBG MOBILE の新しい暗号化キー ほか）、3D ビューアでの ASTC 5x5 形式のテクスチャの表示。"
           }
         },
         {
@@ -75,8 +75,8 @@
         {
           "type": "Changed",
           "text": {
-            "en": "From upstream FModel: encrypted IoStore chunk IDs, FastGeo (UFastGeoContainer) of UE5.8 and later and older asset registry formats can be read, and the 3D viewer picks the textures nearest to a material first.",
-            "ja": "本家の変更: IoStore の暗号化されたチャンク ID、UE5.8 以降の FastGeo（UFastGeoContainer）、古い形式のアセットレジストリを読めるようにしました。3D ビューアは、マテリアルのテクスチャを、そのマテリアルに近いものから選びます。"
+            "en": "From upstream FModel: encrypted IoStore chunk IDs, bulk data inlined in packages, FastGeo (UFastGeoContainer) of UE5.8 and later and older asset registry formats can be read, material functions, material parameter collections and physical materials get their own icons and colors in the asset explorer, and the 3D viewer picks the textures nearest to a material first.",
+            "ja": "本家の変更: IoStore の暗号化されたチャンク ID とパッケージに埋め込まれたバルクデータ、UE5.8 以降の FastGeo（UFastGeoContainer）、古い形式のアセットレジストリを読めるようにしました。アセットエクスプローラーでは、マテリアル関数・マテリアルパラメーターコレクション・物理マテリアルに専用のアイコンと色が付きます。3D ビューアは、マテリアルのテクスチャを、そのマテリアルに近いものから選びます。"
           }
         },
         {
