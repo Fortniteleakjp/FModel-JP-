@@ -214,7 +214,7 @@ public partial class CUE4ParseViewModel
     }
 
     // "++Fortnite+Release-44.00-CL-61084164-Windows" → "44.00"。形が違えばそのまま返す
-    private static string ShortBuildName(string build)
+    internal static string ShortBuildName(string build)
     {
         if (string.IsNullOrEmpty(build)) return "?";
         var start = build.IndexOf("Release-", StringComparison.Ordinal);

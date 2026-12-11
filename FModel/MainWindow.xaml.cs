@@ -183,6 +183,8 @@ public partial class MainWindow
             OnSearchViewClick(null, null);
         else if (_applicationView.Status.IsReady && e.Key == Key.R && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
             OnRefViewClick(null, null);
+        else if (_applicationView.Status.IsReady && e.Key == Key.D && Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            _applicationView.MenuCommand.Execute("ChangedFiles");
         else if (e.Key == Key.F3)
             OnOpenAvalonFinder();
         else if (e.Key == Key.Left && !_applicationView.IsAssetsExplorerVisible && _applicationView.CUE4Parse.TabControl.SelectedTab is { HasImage: true })

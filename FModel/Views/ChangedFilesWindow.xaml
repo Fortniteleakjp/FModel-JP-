@@ -4,15 +4,16 @@
                              xmlns:adonisUi="clr-namespace:AdonisUI;assembly=AdonisUI"
                              xmlns:adonisControls="clr-namespace:AdonisUI.Controls;assembly=AdonisUI"
                              xmlns:adonisExtensions="clr-namespace:AdonisUI.Extensions;assembly=AdonisUI"
-                             xmlns:viewModels="clr-namespace:FModel.ViewModels"
+                             xmlns:avalonEdit="http://icsharpcode.net/sharpdevelop/avalonedit"
+                             xmlns:converters="clr-namespace:FModel.Views.Resources.Converters"
                              WindowStartupLocation="CenterScreen"
                              ResizeMode="CanResize"
                              IconVisibility="Collapsed"
-                             Width="1100"
-                             Height="640"
-                             MinWidth="640"
-                             MinHeight="360"
-                             KeyDown="OnWindowKeyDown">
+                             MinWidth="900"
+                             MinHeight="420"
+                             KeyDown="OnWindowKeyDown"
+                             Height="{Binding Source={x:Static SystemParameters.MaximizedPrimaryScreenHeight}, Converter={converters:RatioConverter}, ConverterParameter='0.75'}"
+                             Width="{Binding Source={x:Static SystemParameters.MaximizedPrimaryScreenWidth}, Converter={converters:RatioConverter}, ConverterParameter='0.75'}">
     <adonisControls:AdonisWindow.Style>
         <Style TargetType="adonisControls:AdonisWindow"
                BasedOn="{StaticResource {x:Type adonisControls:AdonisWindow}}">
@@ -20,10 +21,32 @@
         </Style>
     </adonisControls:AdonisWindow.Style>
 
-    <Grid Margin="10" adonisExtensions:LayerExtension.Layer="2">
+    <adonisControls:AdonisWindow.Resources>
+        <!-- 種類ごとの色。一覧・絞り込みボタン・変更内容で同じ色を使う -->
+        <SolidColorBrush x:Key="AddedBrush" Color="#6CC070" />
+        <SolidColorBrush x:Key="ModifiedBrush" Color="#E3B341" />
+        <SolidColorBrush x:Key="RemovedBrush" Color="#F0787A" />
+
+        <Style x:Key="KindTextStyle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="added">
+                    <Setter Property="Foreground" Value="{StaticResource AddedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="modified">
+                    <Setter Property="Foreground" Value="{StaticResource ModifiedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="removed">
+                    <Setter Property="Foreground" Value="{StaticResource RemovedBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </adonisControls:AdonisWindow.Resources>
+
+    <Grid Margin="12" adonisExtensions:LayerExtension.Layer="2">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="8" />
+            <RowDefinition Height="10" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="8" />
             <RowDefinition Height="*" />
@@ -31,83 +54,253 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" FontWeight="SemiBold" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+        <StackPanel Grid.Row="0">
+            <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding Title}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Title}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <TextBlock Margin="0 2 0 0" Opacity=".65" Text="{Binding Summary}" TextWrapping="Wrap" />
+        </StackPanel>
 
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="140" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <ComboBox Grid.Column="0"
-                      ItemsSource="{x:Static viewModels:ChangedFilesViewModel.Kinds}"
-                      SelectedItem="{Binding SelectedKind, Mode=TwoWay}" />
-            <TextBox x:Name="FilterTextBox" Grid.Column="2"
+        <DockPanel Grid.Row="2">
+            <ListBox DockPanel.Dock="Left"
+                     ItemsSource="{Binding KindFilters}"
+                     SelectedItem="{Binding SelectedKindFilter, Mode=TwoWay}"
+                     BorderThickness="0" Background="Transparent" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Pill" Margin="0 0 6 0" Padding="12 5" CornerRadius="3" BorderThickness="1"
+                                            BorderBrush="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}"
+                                            Background="{DynamicResource {x:Static adonisUi:Brushes.Layer3BackgroundBrush}}"
+                                            TextElement.Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource {x:Static adonisUi:Brushes.AccentBrush}}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource {x:Static adonisUi:Brushes.AccentBrush}}" />
+                                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource {x:Static adonisUi:Brushes.Layer4BackgroundBrush}}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource KindTextStyle}" Text="{Binding Text}" />
+                            <TextBlock Margin="8 0 0 0" Text="{Binding Count, StringFormat={}{0:N0}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock DockPanel.Dock="Right" Margin="12 0 0 0" VerticalAlignment="Center" Opacity=".65" Text="{Binding VisibleCount}" />
+            <TextBox x:Name="FilterTextBox" Margin="6 0 0 0" VerticalContentAlignment="Center"
                      adonisExtensions:WatermarkExtension.Watermark="{DynamicResource UI_ChangedFiles_Filter}"
                      Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}"
                      TextChanged="OnFilterTextChanged" />
-        </Grid>
+        </DockPanel>
 
-        <ListView x:Name="ChangedFilesListView" Grid.Row="4"
-                  ItemsSource="{Binding ItemsView}"
-                  SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
-                  SelectionMode="Single"
-                  BorderThickness="1"
-                  BorderBrush="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}"
-                  Background="{DynamicResource {x:Static adonisUi:Brushes.Layer2BackgroundBrush}}"
-                  VirtualizingStackPanel.IsVirtualizing="True"
-                  VirtualizingStackPanel.VirtualizationMode="Recycling"
-                  MouseDoubleClick="OnItemDoubleClick">
-            <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsLocal}" Value="False">
-                            <Setter Property="Opacity" Value="0.5" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </ListView.ItemContainerStyle>
-            <ListView.View>
-                <GridView>
-                    <GridViewColumn Header="{DynamicResource UI_ChangedFiles_Kind}" Width="80" DisplayMemberBinding="{Binding Kind}" />
-                    <GridViewColumn Header="{DynamicResource UI_Path}" Width="640" DisplayMemberBinding="{Binding Path}" />
-                    <GridViewColumn Header="{DynamicResource UI_ChangedFiles_OldSize}" Width="90" DisplayMemberBinding="{Binding OldSize, StringFormat={}{0:N0}}" />
-                    <GridViewColumn Header="{DynamicResource UI_ChangedFiles_NewSize}" Width="90" DisplayMemberBinding="{Binding NewSize, StringFormat={}{0:N0}}" />
-                    <GridViewColumn Header="{DynamicResource UI_ChangedFiles_Archive}" Width="220" DisplayMemberBinding="{Binding Archive}" />
-                </GridView>
-            </ListView.View>
-        </ListView>
-
-        <Grid Grid.Row="6">
+        <Grid Grid.Row="4">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="11*" MinWidth="300" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="8" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="9*" MinWidth="260" />
             </Grid.ColumnDefinitions>
 
-            <Button Grid.Column="0" Padding="10 3"
-                    Content="{DynamicResource UI_ChangedFiles_Compare}"
-                    Click="OnCompareClick" />
-            <Button Grid.Column="2" Padding="10 3"
+            <ListBox x:Name="ChangedFilesList" Grid.Column="0"
+                     ItemsSource="{Binding ItemsView}"
+                     SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                     BorderThickness="1"
+                     BorderBrush="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}"
+                     Background="{DynamicResource {x:Static adonisUi:Brushes.Layer2BackgroundBrush}}"
+                     VirtualizingStackPanel.IsVirtualizing="True"
+                     VirtualizingStackPanel.VirtualizationMode="Recycling"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     MouseDoubleClick="OnItemDoubleClick">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                        <Setter Property="ToolTip" Value="{Binding Path}" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="8 5" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="70" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="90" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Style="{StaticResource KindTextStyle}" Text="{Binding KindText}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Folder}" TextTrimming="CharacterEllipsis" FontSize="11" Opacity=".6" Margin="0 1 0 0" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="{Binding SizeText}" Margin="12 0 0 0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="{Binding DeltaText}" Opacity=".75" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" ResizeDirection="Columns" Background="Transparent" />
+
+            <Border Grid.Column="2" BorderThickness="1" Padding="12 10"
+                    BorderBrush="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}">
+                <Grid>
+                    <TextBlock Text="{DynamicResource UI_ChangedFiles_SelectHint}" Opacity=".6" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedItem}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <DockPanel>
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedItem}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
+
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding SelectedItem.Name}" TextWrapping="Wrap" />
+                            <TextBox Margin="0 2 0 0" Padding="0" BorderThickness="0" Background="Transparent" IsReadOnly="True" Opacity=".65"
+                                     TextWrapping="Wrap" Text="{Binding SelectedItem.Folder, Mode=OneWay}" />
+                            <TextBlock Margin="0 2 0 0" Opacity=".65" TextWrapping="Wrap">
+                                <Run Text="{DynamicResource UI_ChangedFiles_Archive}" /><Run Text=": " /><Run Text="{Binding SelectedItem.Archive, Mode=OneWay}" />
+                            </TextBlock>
+                            <TextBlock Margin="0 2 0 0" Foreground="{StaticResource ModifiedBrush}" Text="{DynamicResource UI_ChangedFiles_NotLocal}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedItem.IsLocal}" Value="False">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <Border Height="1" Margin="0 10" Background="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}" />
+
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock FontSize="14" Text="{Binding DetailKindText}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DetailKind}" Value="added">
+                                                    <Setter Property="Foreground" Value="{StaticResource AddedBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding DetailKind}" Value="modified">
+                                                    <Setter Property="Foreground" Value="{StaticResource ModifiedBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding DetailKind}" Value="binary">
+                                                    <Setter Property="Foreground" Value="{StaticResource ModifiedBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding DetailKind}" Value="removed">
+                                                    <Setter Property="Foreground" Value="{StaticResource RemovedBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Margin="12 0 0 0" FontSize="14" Text="{Binding DetailLineCounts}" />
+                            </StackPanel>
+                            <TextBlock Margin="0 4 0 0" Text="{Binding DetailMessage}" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DetailMessage}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+
+                        <avalonEdit:TextEditor x:Name="DetailEditor" Margin="0 10 0 0"
+                                               FontFamily="Cascadia Mono, Consolas"
+                                               FontSize="12"
+                                               Padding="8"
+                                               IsReadOnly="True"
+                                               WordWrap="False"
+                                               HorizontalScrollBarVisibility="Auto"
+                                               VerticalScrollBarVisibility="Auto"
+                                               Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}"
+                                               Background="{DynamicResource {x:Static adonisUi:Brushes.Layer3BackgroundBrush}}">
+                            <avalonEdit:TextEditor.Style>
+                                <Style TargetType="avalonEdit:TextEditor">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DetailText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </avalonEdit:TextEditor.Style>
+                        </avalonEdit:TextEditor>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <DockPanel Grid.Row="6" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Padding="10 4" Margin="0 0 8 0"
                     Content="{DynamicResource UI_ChangedFiles_CopyPaths}"
                     Click="OnCopyPathsClick" />
-            <Button Grid.Column="4" Padding="10 3"
-                    Content="{DynamicResource UI_ChangedFiles_Reload}"
-                    Click="OnReloadClick" />
-            <Button Grid.Column="6" Padding="10 3"
-                    Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}"
+            <Button DockPanel.Dock="Left" Padding="10 4" Margin="0 0 8 0"
                     Content="{DynamicResource UI_ChangedFiles_LoadIntoPackages}"
                     Click="OnLoadIntoPackagesClick" />
-            <Button Grid.Column="8" Padding="10 3"
-                    Content="{DynamicResource UI_Close}"
-                    Click="OnCloseClick" />
-        </Grid>
+            <Button DockPanel.Dock="Left" Padding="10 4"
+                    Content="{DynamicResource UI_ChangedFiles_Reload}"
+                    Click="OnReloadClick" />
+            <Button DockPanel.Dock="Right" Padding="10 4"
+                    Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}"
+                    Content="{DynamicResource UI_ChangedFiles_Goto}"
+                    IsEnabled="{Binding SelectedItem.IsLocal, FallbackValue=False, TargetNullValue=False}"
+                    Click="OnGotoClick" />
+            <Button DockPanel.Dock="Right" Padding="10 4" Margin="0 0 8 0"
+                    Content="{DynamicResource UI_ChangedFiles_Compare}"
+                    IsEnabled="{Binding SelectedItem, Converter={x:Static converters:IsNullToBoolReversedConverter.Instance}}"
+                    Click="OnCompareClick" />
+        </DockPanel>
     </Grid>
 </adonisControls:AdonisWindow>

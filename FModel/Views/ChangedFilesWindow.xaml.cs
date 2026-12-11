@@ -3,11 +3,14 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using CUE4Parse.FileProvider.Objects;
 using FModel.Services;
 using FModel.ViewModels;
 using FModel.Views.Resources.Controls;
+using ICSharpCode.AvalonEdit.Document;
+using ICSharpCode.AvalonEdit.Rendering;
 
 namespace FModel.Views;
 
@@ -32,6 +35,16 @@ public partial class ChangedFilesWindow
         };
         InitializeComponent();
 
+        DetailEditor.TextArea.TextView.LineTransformers.Add(new DiffLineColorizer(
+            (Brush) Resources["AddedBrush"], (Brush) Resources["RemovedBrush"]));
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(ChangedFilesViewModel.DetailText))
+                return;
+            DetailEditor.Text = _viewModel.DetailText;
+            DetailEditor.ScrollToHome();
+        };
+
         Loaded += async (_, _) => await _viewModel.Load();
     }
 
@@ -41,7 +54,9 @@ public partial class ChangedFilesWindow
         _filterTimer.Start();
     }
 
-    private void OnItemDoubleClick(object sender, MouseButtonEventArgs e)
+    private void OnItemDoubleClick(object sender, MouseButtonEventArgs e) => OnGotoClick(sender, e);
+
+    private void OnGotoClick(object sender, RoutedEventArgs e)
     {
         if (_viewModel.SelectedItem?.Asset is not { } entry)
             return;
@@ -112,8 +127,26 @@ public partial class ChangedFilesWindow
         _viewModel.RefreshFilter();
     }
 
-    private void OnCloseClick(object sender, RoutedEventArgs e)
+    /// <summary>変更内容の行を、行頭の記号で色分けする</summary>
+    private sealed class DiffLineColorizer(Brush added, Brush removed) : DocumentColorizingTransformer
     {
-        Close();
+        protected override void ColorizeLine(DocumentLine line)
+        {
+            if (line.Length == 0)
+                return;
+
+            switch (CurrentContext.Document.GetCharAt(line.Offset))
+            {
+                case '+':
+                    ChangeLinePart(line.Offset, line.EndOffset, x => x.TextRunProperties.SetForegroundBrush(added));
+                    break;
+                case '-':
+                    ChangeLinePart(line.Offset, line.EndOffset, x => x.TextRunProperties.SetForegroundBrush(removed));
+                    break;
+                case '@':
+                    ChangeLinePart(line.Offset, line.EndOffset, x => x.TextRunProperties.SetForegroundBrush(Brushes.Gray));
+                    break;
+            }
+        }
     }
 }

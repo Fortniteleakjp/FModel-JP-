@@ -17,7 +17,19 @@ public class FljpFileChanges
     [J("removedLines")] public int RemovedLines { get; set; }
     [J("truncated")] public bool Truncated { get; set; }
     [J("message")] public string Message { get; set; }
+    /// <summary>added / removed のときの、そのファイルの行数</summary>
+    [J("lines")] public int? LineCount { get; set; }
+    /// <summary>binary のときの、バイト単位の違い</summary>
+    [J("difference")] public FljpByteDifference Difference { get; set; }
+    /// <summary>アセットを JSON にできなかったときの理由</summary>
+    [J("oldError")] public string OldError { get; set; }
+    [J("newError")] public string NewError { get; set; }
     [J("hunks")] public List<FljpDiffHunk> Hunks { get; set; } = [];
+}
+
+public class FljpByteDifference
+{
+    [J("differingBytes")] public long DifferingBytes { get; set; }
 }
 
 public class FljpDiffHunk

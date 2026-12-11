@@ -63,7 +63,8 @@ public class FljpApiEndpoint : AbstractApiProvider
     /// </summary>
     /// <param name="from">比較元のビルド</param>
     /// <param name="to">比較先のビルド。null なら API 側の現在のビルド</param>
-    public async Task<FljpChangeListResult> GetChangedFilesAsync(string from, string to, CancellationToken token)
+    /// <param name="progress">読み終わったページを "3/20" の形で知らせる</param>
+    public async Task<FljpChangeListResult> GetChangedFilesAsync(string from, string to, CancellationToken token, IProgress<string> progress = null)
     {
         FljpChangeListSummary summary = null;
         var changes = new List<FljpChangedFile>();
@@ -78,6 +79,7 @@ public class FljpApiEndpoint : AbstractApiProvider
             request.AddQueryParameter("from", from);
             if (!string.IsNullOrEmpty(to)) request.AddQueryParameter("to", to);
             request.AddQueryParameter("page", page.ToString());
+            request.AddQueryParameter("pageSize", "10000"); // API の上限。大きな更新は 20 万件あるので往復を減らす
 
             var response = await _client.ExecuteAsync(request, token).ConfigureAwait(false);
             Log.Information("[{Method}] [{Status}({StatusCode})] '{Resource}'", request.Method, response.StatusDescription, (int) response.StatusCode, response.ResponseUri?.OriginalString);
@@ -101,6 +103,7 @@ public class FljpApiEndpoint : AbstractApiProvider
             summary ??= result.Summary;
             changes.AddRange(result.Changes ?? []);
             totalPages = result.TotalPages;
+            progress?.Report($"{page}/{totalPages}");
         }
 
         return new FljpChangeListResult { Summary = summary, Changes = changes };

@@ -105,6 +105,7 @@ public class ApplicationViewModel : ViewModel
 
     public string InitialWindowTitle => $"FModel ({Constants.APP_SHORT_COMMIT_ID} - {Constants.APP_BUILD_DATE:MMM d, yyyy})";
     public string GameDisplayName => CUE4Parse.Provider.GameDisplayName ?? "Unknown";
+    public bool IsFortnite => string.Equals(CUE4Parse.Provider.ProjectName, "FortniteGame", StringComparison.OrdinalIgnoreCase);
     public string TitleExtra => $"({UserSettings.Default.CurrentDir.UeVersion}){(Build != EBuildKind.Release ? $" ({Build})" : "")}";
 
     public LoadingModesViewModel LoadingModes { get; }
@@ -347,6 +348,7 @@ public class ApplicationViewModel : ViewModel
             AesManager.HasChange = false;
         });
         RaisePropertyChanged(nameof(GameDisplayName));
+        RaisePropertyChanged(nameof(IsFortnite));
     }
 
     public static async Task InitVgmStream()

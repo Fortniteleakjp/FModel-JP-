@@ -45,7 +45,7 @@ public class MenuCommand : ViewModelCommand<ApplicationViewModel>
             case "Directory_MappingInfo":
                 GameInfoWindow.Open(true);
                 break;
-            case "Directory_ChangedFiles":
+            case "ChangedFiles":
                 if (!string.Equals(contextViewModel.CUE4Parse.Provider?.ProjectName, "FortniteGame", StringComparison.OrdinalIgnoreCase))
                 {
                     FLogger.Append(ELog.Warning, () =>
