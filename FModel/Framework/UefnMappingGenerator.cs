@@ -34,8 +34,8 @@ public static class UefnMappingGenerator
            new[] { EngineModule, CommonModule, VersionFile }.All(file => File.Exists(Path.Combine(binariesDirectory, file)));
 
     /// <summary>
-    /// The generator: USMAP_GENERATOR_PATH, next to FModel or in its data folder, or a fnexportAPIv2 checkout
-    /// (libs, then MappingsGenerator\build) on any fixed drive
+    /// The generator: USMAP_GENERATOR_PATH, the one bundled in FModel's MappingsGenerator folder, next to FModel or in its
+    /// data folder, or a fnexportAPIv2 checkout (libs, then MappingsGenerator\build) on any fixed drive
     /// </summary>
     public static string FindGenerator()
     {
@@ -45,6 +45,8 @@ public static class UefnMappingGenerator
 
         List<string> candidates =
         [
+            // bundled with FModel-JP (the release ZIP builds it from fnexportAPIv2), RowStructInferrer.exe next to it
+            Path.Combine(AppContext.BaseDirectory, "MappingsGenerator", GeneratorName),
             Path.Combine(AppContext.BaseDirectory, GeneratorName),
             Path.Combine(CacheManager.DataDirectory, GeneratorName)
         ];
