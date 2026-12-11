@@ -223,6 +223,11 @@ public sealed class FModelMcpTools(FModelMcpService service)
     public Task<CallToolResult> AudioUsages(string path, CancellationToken cancellationToken, string sessionId = Live, string audioName = "", int offset = 0, int limit = 100) =>
         Run("fmodel_find_audio_usages", () => service.AudioUsages(sessionId, path, audioName, offset, limit, cancellationToken));
 
+    [McpServerTool(Name = "fmodel_read_table", ReadOnly = false, Destructive = false, OpenWorld = false),
+     Description("FModel JP: read a DataTable or CurveTable as rows and columns, like FModel's table viewer. data.items are arrays in the order of columns (the first is the row name). filter keeps rows with a cell containing the text; columns picks column names. curveKeys=true adds time/value keys of the curve rows on this page. writeCsv=true also saves every filtered row as a CSV file in a new folder under FModel's Output/MCP and returns csvPath. Cells are cut at 200 characters, in the CSV too: read a full value with fmodel_get_properties. objectName selects one of several tables.")]
+    public Task<CallToolResult> ReadTable(string path, CancellationToken cancellationToken, string sessionId = Live, string objectName = "", string filter = "", string[] columns = null, bool curveKeys = false, bool writeCsv = false, int offset = 0, int limit = 50) =>
+        Run("fmodel_read_table", () => service.ReadTable(sessionId, path, objectName, filter, columns, curveKeys, writeCsv, offset, limit, cancellationToken));
+
     [McpServerTool(Name = "fmodel_search_mappings", ReadOnly = true, OpenWorld = false),
      Description("FModel JP: search the classes, structs and enums of the mappings (.usmap/.jmap) loaded in a session, like FModel's mappings tab. query filters type names, property filters property names or enum values (matches lists them), kind=any|struct|enum. typeName returns one type's C++-like definition, its inheritance chain and the types directly derived from it. Names carry no A/U/F prefix.")]
     public Task<CallToolResult> SearchMappings(CancellationToken cancellationToken, string sessionId = Live, string query = "", string kind = "any", string property = "", string typeName = "", int offset = 0, int limit = 100) =>

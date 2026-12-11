@@ -21,7 +21,7 @@ public static class McpWorkflowContent
         Browse/search returns virtual archive paths. Reuse them exactly (object paths like /Game/Foo/Bar.Bar also resolve).
         Paginate using nextOffset until null. Search file paths first; load AssetRegistry.bin and use search_registry
         for Unreal class filtering. Inspect package exports before choosing objectName/exportIndex. get_properties uses
-        JSON pointers to navigate serialized objects and DataTable rows. decompile_blueprint generates approximate
+        JSON pointers to navigate serialized objects and DataTable rows; read_table is better for whole tables and CSV. decompile_blueprint generates approximate
         pseudocode, recover_verse rebuilds Verse source from cooked Verse packages; neither is the original source.
         find_member_usages tells which Blueprints call/read/write a function or variable,
         find_audio_usages what plays a sound. Game-wide searches may return status=running: repeat the identical call to keep waiting for the result.
