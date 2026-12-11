@@ -1,16 +1,24 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CUE4Parse.FileProvider.Objects;
 using CUE4Parse.FileProvider.Vfs;
 using CUE4Parse.UE4.Assets;
+using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.IO;
 using CUE4Parse.UE4.IO.Objects;
+using CUE4Parse.UE4.Pak.Objects;
+using CUE4Parse.UE4.Readers;
 using CUE4Parse.UE4.VirtualFileSystem;
+using FModel.Settings;
 using Newtonsoft.Json;
 using Serilog;
 
@@ -271,6 +279,8 @@ public sealed class PackageReferenceGraph
 
     /// <summary>
     /// pak and loose packages have no container header, their import maps are read once per provider
+    /// reading them all takes from seconds to minutes (Fortnite's UEFN pak has 200,000 packages),
+    /// so the imports are kept in the cache folder and read back while the same files are mounted
     /// </summary>
     private LegacyIndex GetLegacyIndex(IProgress<string> progress, CancellationToken cancellationToken)
     {
@@ -286,37 +296,39 @@ public sealed class PackageReferenceGraph
                     files.TryAdd(file.Path, file);
             }
 
-            var list = files.Values.ToArray();
-            var imports = new string[list.Length][];
-            if (list.Length > 0)
+            // sorted, the cache is matched to the files by position
+            var list = files.Values.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+            var cachePath = list.Length > 0 ? GetIndexCachePath(list) : null;
+            var imports = ReadIndexCache(cachePath, list.Length);
+            if (imports == null)
             {
-                var format = System.Windows.Application.Current?.TryFindResource("UI_RefChain_IndexingPackages") as string ?? "Indexing pak packages ({0}/{1})";
-                var done = 0;
-                Parallel.For(0, list.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
+                imports = new string[list.Length][];
+                if (list.Length > 0)
                 {
-                    try
+                    var format = System.Windows.Application.Current?.TryFindResource("UI_RefChain_IndexingPackages") as string ?? "Indexing pak packages ({0}/{1})";
+                    var done = 0;
+                    Parallel.For(0, list.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
                     {
-                        if (_provider.TryLoadPackage(list[i], out var package) && package is Package legacy)
-                        {
-                            imports[i] = legacy.ImportMap
-                                .Where(import => import.ClassName.Text == "Package")
-                                .Select(import => import.ObjectName.Text)
-                                .ToArray();
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                        Log.Debug(e, "Failed to read the imports of {Path}", list[i].Path);
-                    }
-
-                    var count = Interlocked.Increment(ref done);
-                    if (count % 500 == 0) progress?.Report(string.Format(format, count, list.Length));
-                });
+                        imports[i] = ReadImports(list[i]);
+                        var count = Interlocked.Increment(ref done);
+                        if (count % 500 == 0) progress?.Report(string.Format(format, count, list.Length));
+                    });
+                    WriteIndexCache(cachePath, imports);
+                }
             }
 
             // imports name the engine package ("/Game/Foo/Bar") while a pak package is named after its file,
             // the index is keyed by the file each import resolves to
+            var names = imports.Where(x => x != null).SelectMany(x => x)
+                .Where(x => !x.StartsWith("/Script/", StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var resolvedPaths = new string[names.Length];
+            Parallel.For(0, names.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
+                resolvedPaths[i] = TryResolve(names[i], out var file) ? file.Path : null);
             var resolved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < names.Length; i++)
+                resolved[names[i]] = resolvedPaths[i];
+
             var packages = new List<GameFile>();
             var referencers = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
             for (var i = 0; i < list.Length; i++)
@@ -328,10 +340,7 @@ public sealed class PackageReferenceGraph
                 packages.Add(list[i]);
                 foreach (var imported in imports[i])
                 {
-                    if (imported.StartsWith("/Script/", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (!resolved.TryGetValue(imported, out var path))
-                        resolved[imported] = path = TryResolve(imported, out var file) ? file.Path : null;
-                    if (path == null) continue;
+                    if (!resolved.TryGetValue(imported, out var path) || path == null) continue;
 
                     if (!referencers.TryGetValue(path, out var indexes))
                         referencers[path] = indexes = [];
@@ -342,6 +351,129 @@ public sealed class PackageReferenceGraph
             return _legacy = new LegacyIndex { Packages = packages, Referencers = referencers };
         }
     }
+
+    /// <summary>
+    /// the packages <paramref name="file"/> imports, null when it can't be read
+    /// the import map is in the .uasset, the .uexp only holds the exports and isn't read
+    /// </summary>
+    private string[] ReadImports(GameFile file)
+    {
+        try
+        {
+            IPackage package = file is FPakEntry or VersionedGameFile
+                ? new Package(file.CreateReader(), null, (Func<FByteBulkDataHeader?, FArchive?>) null, null, _provider, true, (file as VfsEntry)?.Vfs.Name)
+                : _provider.TryLoadPackage(file, out var loaded) ? loaded : null;
+            if (package is Package legacy)
+            {
+                return legacy.ImportMap
+                    .Where(import => import.ClassName.Text == "Package")
+                    .Select(import => import.ObjectName.Text)
+                    .ToArray();
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Debug(e, "Failed to read the imports of {Path}", file.Path);
+        }
+
+        return null;
+    }
+
+    #region index cache
+
+    private const int IndexCacheVersion = 1;
+    private const int IndexCacheKept = 4;
+
+    /// <summary>named after the files indexed, a file whose size or place in its archive changed gives another name</summary>
+    private static string GetIndexCachePath(GameFile[] files)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(Encoding.UTF8.GetBytes($"v{IndexCacheVersion}\n"));
+        foreach (var file in files)
+            hash.AppendData(Encoding.UTF8.GetBytes($"{file.Path}|{file.Size}|{(file as VfsEntry)?.Offset}|{(file as VfsEntry)?.Vfs.Name}\n"));
+
+        var name = Convert.ToHexString(hash.GetHashAndReset())[..32];
+        return Path.Combine(UserSettings.Default.CacheDirectory, "ReferenceIndex", $"{name}.bin");
+    }
+
+    private static string[][] ReadIndexCache(string path, int count)
+    {
+        if (path == null || !File.Exists(path)) return null;
+
+        try
+        {
+            using var stream = new GZipStream(File.OpenRead(path), CompressionMode.Decompress);
+            using var reader = new BinaryReader(stream, Encoding.UTF8);
+            if (reader.ReadInt32() != IndexCacheVersion || reader.ReadInt32() != count) return null;
+
+            var names = new string[reader.ReadInt32()];
+            for (var i = 0; i < names.Length; i++)
+                names[i] = reader.ReadString();
+
+            var imports = new string[count][];
+            for (var i = 0; i < count; i++)
+            {
+                var length = reader.ReadInt32();
+                if (length < 0) continue; // the package couldn't be read
+
+                imports[i] = new string[length];
+                for (var j = 0; j < length; j++)
+                    imports[i][j] = names[reader.ReadInt32()];
+            }
+
+            return imports;
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Failed to read the reference index {Path}", path);
+            return null;
+        }
+    }
+
+    private static void WriteIndexCache(string path, string[][] imports)
+    {
+        if (path == null) return;
+
+        try
+        {
+            var directory = Path.GetDirectoryName(path)!;
+            Directory.CreateDirectory(directory);
+
+            var names = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var name in imports.Where(x => x != null).SelectMany(x => x))
+                names.TryAdd(name, names.Count);
+
+            // written next to it first, a cut write never leaves a broken index behind
+            var temporary = path + ".tmp";
+            using (var stream = new GZipStream(File.Create(temporary), CompressionLevel.Fastest))
+            using (var writer = new BinaryWriter(stream, Encoding.UTF8))
+            {
+                writer.Write(IndexCacheVersion);
+                writer.Write(imports.Length);
+                writer.Write(names.Count);
+                foreach (var name in names.Keys)
+                    writer.Write(name);
+
+                foreach (var packageImports in imports)
+                {
+                    writer.Write(packageImports?.Length ?? -1);
+                    foreach (var name in packageImports ?? [])
+                        writer.Write(names[name]);
+                }
+            }
+            File.Move(temporary, path, true);
+
+            // one index per set of mounted files, keep the latest few
+            foreach (var old in new DirectoryInfo(directory).GetFiles("*.bin").OrderByDescending(f => f.LastWriteTimeUtc).Skip(IndexCacheKept))
+                old.Delete();
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Failed to write the reference index {Path}", path);
+        }
+    }
+
+    #endregion
 
     #endregion
 
