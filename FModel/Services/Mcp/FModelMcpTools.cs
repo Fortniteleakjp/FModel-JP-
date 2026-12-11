@@ -125,6 +125,11 @@ public sealed class FModelMcpTools(FModelMcpService service)
     public Task<CallToolResult> SessionInfo(CancellationToken cancellationToken, string sessionId = Live) =>
         Run("fmodel_session_info", () => service.GetSession(sessionId, cancellationToken));
 
+    [McpServerTool(Name = "fmodel_game_info", ReadOnly = true, OpenWorld = false),
+     Description("FModel JP: diagnose a session like FModel's Game Information window: the configured engine version against evidence from the executable, sample packages and the mappings file, plus archive and AES key state. warnings lists mismatches that explain parsing failures (wrong UE version, outdated mappings, missing keys). Labels and values are in Japanese.")]
+    public Task<CallToolResult> GameInfo(CancellationToken cancellationToken, string sessionId = Live) =>
+        Run("fmodel_game_info", () => service.GameInfo(sessionId, cancellationToken));
+
     [McpServerTool(Name = "fmodel_close_game", Destructive = false, OpenWorld = false),
      Description("Dispose an extra session and release archive handles. The live session cannot be closed. Cancel active export jobs and wait for terminal status first. Game files are unchanged.")]
     public Task<CallToolResult> CloseGame(string sessionId, CancellationToken cancellationToken) =>

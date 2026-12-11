@@ -36,7 +36,7 @@ public static class McpWorkflowContent
         For "what's new in this update", fmodel_list_backups then fmodel_diff_report against a backup of the previous
         version (summary by category/folder, filter change=added; writeReport=true writes a Markdown report). Render item
         icons of new cosmetics with fmodel_render_icon (inline image) or fmodel_render_icons (PNG files, up to 100).
-        On load failure: check session_info/list_archives for missing keys, mappings, the engine profile and Oodle.
+        On load failure: read fmodel_game_info warnings first, then check session_info/list_archives for missing keys, mappings, the engine profile and Oodle.
         The live session's keys/mappings/culture are changed in FModel's UI, not through MCP. Do not retry unchanged inputs.
         Archive writing/repacking is not exposed through MCP.
         """;
@@ -90,7 +90,7 @@ public sealed class FModelMcpPrompts
 
     [McpServerPrompt(Name = "diagnose_asset"), Description("Systematically diagnose archive mount or package parsing failures.")]
     public string DiagnoseAsset(string assetPath, string sessionId = "live") =>
-        $"Diagnose this FModel asset: sessionId={JsonConvert.SerializeObject(sessionId)}, path={JsonConvert.SerializeObject(assetPath)}. Check session_info, list_archives, asset_info and package summary. Compare the engine profile to the known game version, required AES GUIDs, USMAP/JMAP state, companion payloads, IoStore global data and codec availability. Report observed errors and the smallest concrete fix. Never invent keys or claim missing cooked source can be reconstructed.";
+        $"Diagnose this FModel asset: sessionId={JsonConvert.SerializeObject(sessionId)}, path={JsonConvert.SerializeObject(assetPath)}. Check game_info, session_info, list_archives, asset_info and package summary. Compare the engine profile to the known game version, required AES GUIDs, USMAP/JMAP state, companion payloads, IoStore global data and codec availability. Report observed errors and the smallest concrete fix. Never invent keys or claim missing cooked source can be reconstructed.";
 
     [McpServerPrompt(Name = "compare_game_versions"), Description("Compare the game in FModel with another saved build, with explicit evidence limits.")]
     public string CompareVersions(string otherGame, string prefix = "") =>

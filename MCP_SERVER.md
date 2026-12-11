@@ -4,7 +4,7 @@ FModel JP に、AI アシスタント（Claude Desktop / Claude Code / Codex な
 
 - 参考実装: [plu1337/fmodel-mcp](https://github.com/plu1337/fmodel-mcp)（GPL-3.0。FModel と同じライセンス）
 - ソース: [`FModel/Services/Mcp/`](FModel/Services/Mcp/)（12 ファイル）+ [`FModel/Program.cs`](FModel/Program.cs)
-- ツール 44 個（参考実装の 34 個 + FModel JP 独自 10 個）、リソース 5 個、プロンプト 5 個
+- ツール 45 個（参考実装の 34 個 + FModel JP 独自 11 個）、リソース 5 個、プロンプト 5 個
 
 ---
 
@@ -193,7 +193,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | [`Services/Mcp/McpRelayInstaller.cs`](FModel/Services/Mcp/McpRelayInstaller.cs) | 埋め込んだ自己完結型中継を内容のハッシュ別に配置。実行中の中継を上書きしない |
 | [`Services/Mcp/McpRelay.cs`](FModel/Services/Mcp/McpRelay.cs) | stdio ⇄ 名前付きパイプの中継、`--launch` 時の FModel 起動 |
 | [`Services/Mcp/McpHost.cs`](FModel/Services/Mcp/McpHost.cs) | パイプの待ち受け、SDK サーバーの生成、ツール等の登録 |
-| [`Services/Mcp/FModelMcpTools.cs`](FModel/Services/Mcp/FModelMcpTools.cs) | **プロトコル境界**。44 ツールの宣言（名前・説明・注釈）、`Run()` による JSON 化とエラー分類 |
+| [`Services/Mcp/FModelMcpTools.cs`](FModel/Services/Mcp/FModelMcpTools.cs) | **プロトコル境界**。45 ツールの宣言（名前・説明・注釈）、`Run()` による JSON 化とエラー分類 |
 | [`Services/Mcp/McpWorkflowContent.cs`](FModel/Services/Mcp/McpWorkflowContent.cs) | AI 向けガイド（instructions）、リソース 5 個、プロンプト 5 個 |
 | [`Services/Mcp/FModelMcpService.cs`](FModel/Services/Mcp/FModelMcpService.cs) | 中核：セッション管理、アーカイブ、鍵、マッピング、共通補助（パス解決・ページング・エラー整形） |
 | [`Services/Mcp/FModelMcpService.SavedGames.cs`](FModel/Services/Mcp/FModelMcpService.SavedGames.cs) | FModel に保存済みのゲームの一覧と、それを追加セッションとして開く処理 |
@@ -242,6 +242,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | `list_sessions` / `session_info` / `close_game` | [`ListSessions`](FModel/Services/Mcp/FModelMcpService.cs#L170) / [`GetSession`](FModel/Services/Mcp/FModelMcpService.cs#L180) / [`CloseSession`](FModel/Services/Mcp/FModelMcpService.cs#L207) | セッションの一覧・状態・破棄（live は閉じられない） |
 | `list_archives` | [`Archives`](FModel/Services/Mcp/FModelMcpService.cs#L233) | マウント済み/未マウントのアーカイブ、鍵 GUID |
 | `submit_keys` / `set_mappings` | [`SubmitKeys`](FModel/Services/Mcp/FModelMcpService.cs#L245) / [`SetMappings`](FModel/Services/Mcp/FModelMcpService.cs#L257) | 追加セッションのみ |
+| `game_info` 🆕 | [`GameInfo`](FModel/Services/Mcp/FModelMcpService.GameInfo.cs) | 画面の「ゲーム情報」と同じ診断。実行ファイル・パッケージ・マッピングから見た UE バージョンと設定のずれ、鍵の不足 |
 | `load_virtual_paths` | [`LoadVirtualPaths`](FModel/Services/Mcp/FModelMcpService.cs#L269) | プラグインのマウントパス |
 
 ### アセットを探す
