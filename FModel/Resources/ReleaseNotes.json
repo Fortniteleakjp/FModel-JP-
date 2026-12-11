@@ -73,6 +73,13 @@
           }
         },
         {
+          "type": "Changed",
+          "text": {
+            "en": "From upstream FModel: encrypted IoStore chunk IDs, FastGeo (UFastGeoContainer) of UE5.8 and later and older asset registry formats can be read, and the 3D viewer picks the textures nearest to a material first.",
+            "ja": "本家の変更: IoStore の暗号化されたチャンク ID、UE5.8 以降の FastGeo（UFastGeoContainer）、古い形式のアセットレジストリを読めるようにしました。3D ビューアは、マテリアルのテクスチャを、そのマテリアルに近いものから選びます。"
+          }
+        },
+        {
           "type": "Fixed",
           "text": {
             "en": "Fortnite mapping generation could not find the generator bundled in the MappingsGenerator folder of the ZIP. Nothing else has to be installed with the ZIP; the generator (fnexportAPIv2's UEFNStaticMappingsGenerator.exe and RowStructInferrer.exe) isn't included when only FModel.exe is downloaded.",
@@ -119,6 +126,20 @@
           "text": {
             "en": "\"Compare With Previous Version\" could show a file that can't be compared as entirely added; it now says so in the log instead.",
             "ja": "「一つ前のバージョンと比較」で、比較できないファイルが「すべて追加」と表示されることがある問題を修正しました。比較できないときは、ログで知らせます。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "\"Compare With Previous Version\" compared with the latest build instead of the previous one on api.fortniteapi.com when the previous build was hibernating.",
+            "ja": "「一つ前のバージョンと比較」で api.fortniteapi.com と比べるとき、一つ前のビルドの読み込みが止まっていると、最新のビルドを一つ前として比べてしまう問題を修正しました。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "From upstream FModel: names in assets saved by older editors (UE 4.2x) were misread when the game is set to UE5.8 or later, and the 3D viewer kept loading a level that streams a level already open above it.",
+            "ja": "本家の修正: UE5.8 以降のゲームとして読み込んだとき、古いエディターで保存されたアセット（UE 4.2x）の名前を正しく読めない問題と、3D ビューアで、上の階層ですでに開いているレベルをストリーミングするレベルがあると、同じレベルを読み込み続ける問題を修正しました。"
           }
         }
       ]
