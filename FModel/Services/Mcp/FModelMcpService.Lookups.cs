@@ -101,6 +101,32 @@ public sealed partial class FModelMcpService
             data = Paginate(referencers.Select(r => Info(r.File)).ToArray(), offset, limit)
         };
     }
+
+    /// <summary>Blueprint のメンバーがどこで使われているか (<see cref="MemberUsageLookup"/>。画面の検索と索引を共有する)</summary>
+    public async Task<object> MemberUsages(string id, string member, string kind, string scope, int offset, int limit, CancellationToken ct)
+    {
+        ValidatePage(offset, limit);
+        if (!Enum.TryParse<EMemberKind>(kind, true, out var memberKind) || !Enum.IsDefined(memberKind))
+            throw new ArgumentException("kind must be any, function or variable.");
+        if (!MemberUsageQuery.TryParse(member, memberKind, scope, out var query))
+            throw new ArgumentException("member must be Name, Class:Name, /Script/Module.Class:Name or /Game/Path/BP_Foo.BP_Foo_C:Name.");
+
+        var s = (McpSession) await InSession(id, session => session, ct);
+        var (result, pending) = await Lookup(s, "member usages", $"{query}|{memberKind}|{query.Scope}|{s.Provider.ReadScriptData}", l =>
+            MemberUsageLookup.Run(s.Provider, query, l, l.Cancellation.Token), ct);
+        return pending ?? new
+        {
+            member = result.Query.ToString(), scannedPackages = result.ScannedCount, candidates = result.CandidateCount,
+            onDemandSkipped = result.OnDemandSkippedCount, onDemandHeaderOnly = result.OnDemandImportCount,
+            notes = result.Notes.Select(n => n.ToString()).ToArray(),
+            byKind = result.Usages.GroupBy(u => u.Kind).ToDictionary(g => g.Key.ToString(), g => g.Count()),
+            data = Paginate(result.Usages.Select(u => new
+            {
+                path = u.Path, kind = u.Kind.ToString(), member = u.Member, usedIn = u.UsedIn, functionName = u.FunctionName,
+                count = u.Count, exact = u.IsExact
+            }).ToArray(), offset, limit)
+        };
+    }
 }
 
 /// <summary>裏で続いている検索 1 つ。進捗は MCP の途中経過と FModel のステータスバーの両方に出す</summary>

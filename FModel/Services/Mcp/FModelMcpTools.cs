@@ -208,6 +208,11 @@ public sealed class FModelMcpTools(FModelMcpService service)
     public Task<CallToolResult> References(string path, CancellationToken cancellationToken, string sessionId = Live, string direction = "dependencies", int offset = 0, int limit = 100) =>
         Run("fmodel_find_references", () => service.References(sessionId, path, direction, offset, limit, cancellationToken));
 
+    [McpServerTool(Name = "fmodel_find_member_usages", ReadOnly = true, OpenWorld = false),
+     Description("FModel JP: find which Blueprints call, read, write, bind or override a function/variable. member: Name, Class:Name, /Script/Engine.Actor:Name or /Game/Path/BP_Foo.BP_Foo_C:Name (naming the Blueprint class is much faster: only its importers are searched). kind=any|function|variable; scope limits the search to packages under a folder. exact=false rows only match by name. Note ScriptDataNotRead means 'Serialize Script Bytecode' is off in FModel, so rows only say Reference. A whole-game search can take minutes: while it returns status=running, call it again with the same arguments.")]
+    public Task<CallToolResult> MemberUsages(string member, CancellationToken cancellationToken, string sessionId = Live, string kind = "any", string scope = "", int offset = 0, int limit = 100) =>
+        Run("fmodel_find_member_usages", () => service.MemberUsages(sessionId, member, kind, scope, offset, limit, cancellationToken));
+
     [McpServerTool(Name = "fmodel_inspect_data_file", ReadOnly = true, OpenWorld = false),
      Description("Parse a nonpackage Unreal data file as locres (localization), locmeta (localization metadata) or binaryConfig (binary INI cache). Returns JSON fields/array entries with optional RFC6901 pointer and pagination. Use read_file for ordinary text and load_registry for AssetRegistry.bin.")]
     public Task<CallToolResult> InspectDataFile(string path, string format, CancellationToken cancellationToken, string sessionId = Live, string pointer = null, int offset = 0, int limit = 100) =>
