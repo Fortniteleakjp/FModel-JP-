@@ -41,6 +41,11 @@
     <system:String x:Key="UI_ChangedFiles_RemovedMessage">前のビルドにだけあるファイルです（{0} 行）</system:String>
     <system:String x:Key="UI_ChangedFiles_UnchangedMessage">中身は変わっていません</system:String>
     <system:String x:Key="UI_ChangedFiles_BinaryMessage">テキストとして比較できないファイルです（{0} バイトが変わっています）</system:String>
+    <system:String x:Key="UI_ChangedFiles_Hunk">── {0} 行目から ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_StringsHunk">── {0} か所目 ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_StringsHunkReordered">── {0} か所目（並び順だけが変わりました） ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_Legend">緑の + は新しいビルドで増えたもの、赤の - は無くなったものです</system:String>
+    <system:String x:Key="UI_ChangedFiles_StringsMessage">バイナリ形式のファイルのため、中に書かれている文字列を取り出して比べています。黄色の ~ は、場所が移動した文字列です</system:String>
     <system:String x:Key="UI_ChangedFiles_SelectHint">ファイルを選ぶと、ここに変更内容を表示します</system:String>
     <system:String x:Key="UI_ChangedFiles_NotLocal">読み込んだゲームにはありません</system:String>
     <system:String x:Key="UI_ChangedFiles_Archive">アーカイブ</system:String>

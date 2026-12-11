@@ -36,7 +36,7 @@ public partial class ChangedFilesWindow
         InitializeComponent();
 
         DetailEditor.TextArea.TextView.LineTransformers.Add(new DiffLineColorizer(
-            (Brush) Resources["AddedBrush"], (Brush) Resources["RemovedBrush"]));
+            (Brush) Resources["AddedBrush"], (Brush) Resources["RemovedBrush"], (Brush) Resources["ModifiedBrush"]));
         _viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(ChangedFilesViewModel.DetailText))
@@ -127,8 +127,8 @@ public partial class ChangedFilesWindow
         _viewModel.RefreshFilter();
     }
 
-    /// <summary>変更内容の行を、行頭の記号で色分けする</summary>
-    private sealed class DiffLineColorizer(Brush added, Brush removed) : DocumentColorizingTransformer
+    /// <summary>変更内容の行を、行頭の記号で色分けする。'~' は移動した文字列、'─' で始まる行は場所の見出し</summary>
+    private sealed class DiffLineColorizer(Brush added, Brush removed, Brush moved) : DocumentColorizingTransformer
     {
         protected override void ColorizeLine(DocumentLine line)
         {
@@ -143,7 +143,10 @@ public partial class ChangedFilesWindow
                 case '-':
                     ChangeLinePart(line.Offset, line.EndOffset, x => x.TextRunProperties.SetForegroundBrush(removed));
                     break;
-                case '@':
+                case '~':
+                    ChangeLinePart(line.Offset, line.EndOffset, x => x.TextRunProperties.SetForegroundBrush(moved));
+                    break;
+                case '─':
                     ChangeLinePart(line.Offset, line.EndOffset, x => x.TextRunProperties.SetForegroundBrush(Brushes.Gray));
                     break;
             }

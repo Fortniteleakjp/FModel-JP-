@@ -41,6 +41,11 @@
     <system:String x:Key="UI_ChangedFiles_RemovedMessage">Only exists in the previous build ({0} lines)</system:String>
     <system:String x:Key="UI_ChangedFiles_UnchangedMessage">The content did not change</system:String>
     <system:String x:Key="UI_ChangedFiles_BinaryMessage">This file can't be compared as text ({0} bytes differ)</system:String>
+    <system:String x:Key="UI_ChangedFiles_Hunk">── From line {0} ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_StringsHunk">── Change {0} ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_StringsHunkReordered">── Change {0} (only the order changed) ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_Legend">Green + is new in this build, red - is gone</system:String>
+    <system:String x:Key="UI_ChangedFiles_StringsMessage">This file is binary, so the strings written in it are compared. Yellow ~ is a string that moved</system:String>
     <system:String x:Key="UI_ChangedFiles_SelectHint">Select a file to see what changed</system:String>
     <system:String x:Key="UI_ChangedFiles_NotLocal">Not in the loaded game</system:String>
     <system:String x:Key="UI_ChangedFiles_Archive">Archive</system:String>

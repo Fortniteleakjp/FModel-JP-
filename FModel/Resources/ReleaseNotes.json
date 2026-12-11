@@ -12,8 +12,8 @@
         {
           "type": "Added",
           "text": {
-            "en": "Changed files (Fortnite): \"Changed Files\" in the menu bar (Ctrl+Shift+D) lists the files added, modified and removed since the previous build, from FLJP API. Select a file to see its changed lines, filter by kind and path, double-click to go to the file, compare it side by side, copy the paths, or rebuild the package tree with only the listed files.",
-            "ja": "変更されたファイルの一覧（Fortnite）: メニューバーの「変更されたファイル」（Ctrl+Shift+D）で、一つ前のビルドから追加・変更・削除されたファイルを一覧できます（FLJP API から取得）。ファイルを選ぶと変わった行を表示します。種類とパスでの絞り込み、ダブルクリックでファイルへ移動、左右に並べた比較、パスのコピー、表示中のファイルだけでパッケージのツリーを作り直すことができます。"
+            "en": "Changed files (Fortnite): \"Changed Files\" in the menu bar (Ctrl+Shift+D) lists the files added, modified and removed since the previous build, from FLJP API. Select a file to see its changed lines (for binary config files such as BinaryConfig.ini, the strings added, removed and moved), filter by kind and path, double-click to go to the file, compare it side by side, copy the paths, or rebuild the package tree with only the listed files.",
+            "ja": "変更されたファイルの一覧（Fortnite）: メニューバーの「変更されたファイル」（Ctrl+Shift+D）で、一つ前のビルドから追加・変更・削除されたファイルを一覧できます（FLJP API から取得）。ファイルを選ぶと変わった行を表示します（BinaryConfig.ini などのバイナリの設定ファイルは、増えた・無くなった・移動した文字列を表示します）。種類とパスでの絞り込み、ダブルクリックでファイルへ移動、左右に並べた比較、パスのコピー、表示中のファイルだけでパッケージのツリーを作り直すことができます。"
           }
         },
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -168,7 +169,7 @@ public class ChangedFilesViewModel : ViewModel
     }
 
     private string _detailText = string.Empty;
-    /// <summary>変わった箇所。行頭が '+' なら追加、'-' なら削除、"@@" なら場所の見出し</summary>
+    /// <summary>変わった箇所。行頭が '+' なら追加、'-' なら削除、'─' なら場所の見出し</summary>
     public string DetailText
     {
         get => _detailText;
@@ -310,13 +311,19 @@ public class ChangedFilesViewModel : ViewModel
             }
 
             var changes = result.Changes;
-            var text = await Task.Run(() => FormatHunks(changes, out var cut) + (cut ? "\n…" : string.Empty), token);
+            var hasStrings = false;
+            var text = await Task.Run(() => FormatHunks(changes, out var cut, out hasStrings) + (cut ? "\n…" : string.Empty), token);
             token.ThrowIfCancellationRequested();
 
             DetailKind = changes.Change;
             if (changes.Change == "modified")
                 DetailLineCounts = $"+{changes.AddedLines:N0}  -{changes.RemovedLines:N0}";
-            DetailMessage = DescribeChange(changes);
+            DetailMessage = string.Join("\n", new[]
+            {
+                DescribeChange(changes),
+                text.Length > 0 ? Text("UI_ChangedFiles_Legend") : string.Empty,
+                hasStrings ? Text("UI_ChangedFiles_StringsMessage") : string.Empty
+            }.Where(x => x.Length > 0));
             DetailText = text;
         }
         catch (OperationCanceledException)
@@ -340,16 +347,36 @@ public class ChangedFilesViewModel : ViewModel
         _ => string.Empty
     };
 
-    private static string FormatHunks(FljpFileChanges changes, out bool cut)
+    /// <summary>
+    /// 変わった箇所を読める形にする。見出しは "@@ -12,7 +12,8 @@" ではなく行番号にし、
+    /// バイナリの行（BinaryConfig.ini など）は中の文字列を取り出して、増えた・無くなった文字列だけを出す
+    /// </summary>
+    private static string FormatHunks(FljpFileChanges changes, out bool cut, out bool hasStrings)
     {
         cut = false;
+        hasStrings = false;
         var builder = new StringBuilder();
         var count = 0;
+        var index = 0;
         foreach (var hunk in changes.Hunks ?? [])
         {
-            if (builder.Length > 0) builder.Append('\n');
-            builder.Append(hunk.Header);
-            foreach (var line in hunk.Lines)
+            index++;
+            if (builder.Length > 0) builder.Append("\n\n");
+
+            List<string> lines;
+            if (hunk.Lines.Any(x => x.Contains('\0')))
+            {
+                hasStrings = true;
+                lines = DiffStrings(hunk.Lines, out var reordered);
+                builder.Append(Text(reordered ? "UI_ChangedFiles_StringsHunkReordered" : "UI_ChangedFiles_StringsHunk", index));
+            }
+            else
+            {
+                lines = hunk.Lines;
+                builder.Append(Text("UI_ChangedFiles_Hunk", HunkLine(hunk.Header)));
+            }
+
+            foreach (var line in lines)
             {
                 if (++count > MaxDiffLines)
                 {
@@ -357,16 +384,217 @@ public class ChangedFilesViewModel : ViewModel
                     return builder.ToString();
                 }
 
-                // バイナリの ini は 1 行が長く、制御文字も混じる
                 builder.Append('\n');
-                foreach (var c in line.AsSpan(0, Math.Min(line.Length, MaxDiffLineLength)))
-                    builder.Append(char.IsControl(c) && c != '\t' ? ' ' : c);
-                if (line.Length > MaxDiffLineLength)
-                    builder.Append('…');
+                AppendLine(builder, line);
             }
         }
 
         return builder.ToString();
+    }
+
+    // 記号の後に空白を入れ、制御文字は空白にし、長すぎる行は切る
+    private static void AppendLine(StringBuilder builder, string line)
+    {
+        if (line.Length == 0)
+            return;
+
+        builder.Append(line[0]).Append(' ');
+        var text = line.AsSpan(1);
+        foreach (var c in text[..Math.Min(text.Length, MaxDiffLineLength)])
+            builder.Append(char.IsControl(c) && c != '\t' ? ' ' : c);
+        if (text.Length > MaxDiffLineLength)
+            builder.Append('…');
+    }
+
+    /// <summary>"@@ -12,7 +12,8 @@" から新しいビルドでの行番号 12 を取り出す</summary>
+    private static string HunkLine(string header)
+    {
+        var match = Regex.Match(header ?? string.Empty, @"\+(\d+)");
+        return match.Success && int.TryParse(match.Groups[1].Value, out var line) ? $"{line:N0}" : header;
+    }
+
+    private const int StringContext = 3;
+    private const int MaxStringDiff = 4000;
+
+    /// <summary>
+    /// バイナリの行どうしを、中の文字列の単位で比べる。共通の文字列は変わった箇所の前後 <see cref="StringContext"/> 個だけ残す。
+    /// 無くなった所と増えた所の両方に出てくる文字列は、移動したものとして新しい位置に '~' を付けて 1 回だけ出す。
+    /// <paramref name="reordered"/> は、移動しただけで増えも減りもしていないとき true
+    /// </summary>
+    private static List<string> DiffStrings(List<string> hunkLines, out bool reordered)
+    {
+        var oldStrings = new List<string>();
+        var newStrings = new List<string>();
+        foreach (var line in hunkLines)
+        {
+            if (line.Length == 0)
+                continue;
+
+            var strings = ExtractStrings(line.AsSpan(1));
+            if (line[0] != '+') oldStrings.AddRange(strings);
+            if (line[0] != '-') newStrings.AddRange(strings);
+        }
+
+        // 前後の共通部分を外してから比べる
+        var prefix = 0;
+        while (prefix < oldStrings.Count && prefix < newStrings.Count && oldStrings[prefix] == newStrings[prefix])
+            prefix++;
+        var suffix = 0;
+        while (suffix < oldStrings.Count - prefix && suffix < newStrings.Count - prefix &&
+               oldStrings[^(suffix + 1)] == newStrings[^(suffix + 1)])
+            suffix++;
+
+        var oldMiddle = oldStrings.GetRange(prefix, oldStrings.Count - prefix - suffix);
+        var newMiddle = newStrings.GetRange(prefix, newStrings.Count - prefix - suffix);
+        var operations = new List<string>();
+        operations.AddRange(oldStrings.Take(prefix).Select(x => " " + x));
+        operations.AddRange(MarkMoves(DiffSequences(oldMiddle, newMiddle).ToList()));
+        operations.AddRange(oldStrings.Skip(oldStrings.Count - suffix).Select(x => " " + x));
+        reordered = operations.Any(x => x[0] == '~') && !operations.Any(x => x[0] is '+' or '-');
+
+        // 変わった文字列の前後だけを残す
+        var result = new List<string>();
+        var keep = new bool[operations.Count];
+        for (var i = 0; i < operations.Count; i++)
+        {
+            if (operations[i][0] == ' ')
+                continue;
+            for (var j = Math.Max(0, i - StringContext); j <= Math.Min(operations.Count - 1, i + StringContext); j++)
+                keep[j] = true;
+        }
+
+        for (var i = 0; i < operations.Count; i++)
+        {
+            if (keep[i])
+                result.Add(operations[i]);
+            else if (i > 0 && keep[i - 1])
+                result.Add(" …");
+        }
+
+        return result;
+    }
+
+    /// <summary>同じ文字列の '-' と '+' を組にし、'-' を消して '+' を '~'（移動）にする</summary>
+    private static IEnumerable<string> MarkMoves(List<string> operations)
+    {
+        var removed = operations.Where(x => x[0] == '-').GroupBy(x => x[1..], StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.Count(), StringComparer.Ordinal);
+        var added = operations.Where(x => x[0] == '+').GroupBy(x => x[1..], StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.Count(), StringComparer.Ordinal);
+        var dropRemoved = removed.ToDictionary(x => x.Key, x => Math.Min(x.Value, added.GetValueOrDefault(x.Key)), StringComparer.Ordinal);
+        var markAdded = new Dictionary<string, int>(dropRemoved, StringComparer.Ordinal);
+
+        foreach (var operation in operations)
+        {
+            var text = operation[1..];
+            if (operation[0] == '-' && dropRemoved.GetValueOrDefault(text) > 0)
+                dropRemoved[text]--;
+            else if (operation[0] == '+' && markAdded.GetValueOrDefault(text) > 0)
+            {
+                markAdded[text]--;
+                yield return "~" + text;
+            }
+            else
+                yield return operation;
+        }
+    }
+
+    /// <summary>最長共通部分列で比べ、' '（共通）、'-'（比較元だけ）、'+'（比較先だけ）を付けて返す</summary>
+    private static IEnumerable<string> DiffSequences(List<string> oldItems, List<string> newItems)
+    {
+        // 大きすぎるときは、無くなったものと増えたものをまとめて出す
+        if (oldItems.Count > MaxStringDiff || newItems.Count > MaxStringDiff)
+        {
+            foreach (var x in oldItems) yield return "-" + x;
+            foreach (var x in newItems) yield return "+" + x;
+            yield break;
+        }
+
+        var lengths = new int[oldItems.Count + 1, newItems.Count + 1];
+        for (var i = oldItems.Count - 1; i >= 0; i--)
+        for (var j = newItems.Count - 1; j >= 0; j--)
+            lengths[i, j] = oldItems[i] == newItems[j] ? lengths[i + 1, j + 1] + 1 : Math.Max(lengths[i + 1, j], lengths[i, j + 1]);
+
+        int a = 0, b = 0;
+        while (a < oldItems.Count && b < newItems.Count)
+        {
+            if (oldItems[a] == newItems[b]) { yield return " " + oldItems[a]; a++; b++; }
+            else if (lengths[a + 1, b] >= lengths[a, b + 1]) yield return "-" + oldItems[a++];
+            else yield return "+" + newItems[b++];
+        }
+        while (a < oldItems.Count) yield return "-" + oldItems[a++];
+        while (b < newItems.Count) yield return "+" + newItems[b++];
+    }
+
+    /// <summary>
+    /// バイナリの行から読める文字列を取り出す。UE の FString（int32 の長さ、文字、終端の 0）として読めるところはそのまま、
+    /// 読めないところは 3 文字以上続く表示できる文字（英字を含むもの）を 1 つの文字列とする。
+    /// API はバイトを UTF-8 として返すため、読めなかったバイトは U+FFFD になっている
+    /// </summary>
+    internal static List<string> ExtractStrings(ReadOnlySpan<char> line)
+    {
+        var result = new List<string>();
+        var run = new StringBuilder();
+        var i = 0;
+        while (i < line.Length)
+        {
+            if (TryReadFString(line, i, out var value, out var size))
+            {
+                FlushRun();
+                if (value.Length > 0)
+                    result.Add(value);
+                i += size;
+                continue;
+            }
+
+            var c = line[i++];
+            if (IsReadable(c)) run.Append(c);
+            else FlushRun();
+        }
+
+        FlushRun();
+        return result;
+
+        void FlushRun()
+        {
+            // 長さなどの数値が文字に見えているだけのことが多いので、文字を含むものだけにする
+            var text = run.ToString().Trim();
+            if (text.Length >= 3 && text.Any(char.IsLetter))
+                result.Add(text);
+            run.Clear();
+        }
+    }
+
+    private static bool IsReadable(char c) => !char.IsControl(c) && c != '�';
+
+    private static bool TryReadFString(ReadOnlySpan<char> line, int offset, out string value, out int size)
+    {
+        value = null;
+        size = 0;
+        if (offset + 4 > line.Length)
+            return false;
+
+        var length = 0;
+        for (var k = 3; k >= 0; k--)
+        {
+            var c = line[offset + k];
+            if (c > 0xFF)
+                return false;
+            length = (length << 8) | c;
+        }
+
+        // 長さは終端の 0 を含む。負の値（UTF-16）は API の時点で崩れているので扱わない
+        if (length < 1 || length > 0x10000 || offset + 4 + length > line.Length || line[offset + 3 + length] != '\0')
+            return false;
+
+        var text = line.Slice(offset + 4, length - 1);
+        foreach (var c in text)
+        {
+            if (!IsReadable(c))
+                return false;
+        }
+
+        value = text.ToString();
+        size = 4 + length;
+        return true;
     }
 
     public void RefreshFilter()
