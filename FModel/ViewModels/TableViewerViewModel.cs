@@ -188,7 +188,7 @@ public static class TableDocumentBuilder
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var curve = ReadCurve(name.Text, row);
+            var curve = ReadCurve(name.Text, row, table.CurveTableMode);
             curves[curve.Name] = curve;
 
             rows.Add(new TableRow([
@@ -214,13 +214,14 @@ public static class TableDocumentBuilder
         };
     }
 
-    private static TableCurve ReadCurve(string name, FStructFallback row)
+    private static TableCurve ReadCurve(string name, FStructFallback row, ECurveTableMode mode)
     {
         var keys = new List<TableCurveKey>();
         var interpMode = string.Empty;
 
         // rich curves carry per key interpolation, simple curves carry one mode for the whole curve
-        if (row.TryGetValue(out FRichCurveKey[] richKeys, "Keys") && richKeys.Length > 0)
+        // (asking a simple curve for rich keys doesn't fail, it gives zeroed keys)
+        if (mode != ECurveTableMode.SimpleCurves && row.TryGetValue(out FRichCurveKey[] richKeys, "Keys") && richKeys.Length > 0)
         {
             keys.AddRange(richKeys.Select(k => new TableCurveKey(k.Time, k.Value)));
             interpMode = string.Join(", ", richKeys.Select(k => k.InterpMode.ToString()).Distinct());
