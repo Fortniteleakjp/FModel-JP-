@@ -223,6 +223,11 @@ public sealed class FModelMcpTools(FModelMcpService service)
     public Task<CallToolResult> AudioUsages(string path, CancellationToken cancellationToken, string sessionId = Live, string audioName = "", int offset = 0, int limit = 100) =>
         Run("fmodel_find_audio_usages", () => service.AudioUsages(sessionId, path, audioName, offset, limit, cancellationToken));
 
+    [McpServerTool(Name = "fmodel_search_mappings", ReadOnly = true, OpenWorld = false),
+     Description("FModel JP: search the classes, structs and enums of the mappings (.usmap/.jmap) loaded in a session, like FModel's mappings tab. query filters type names, property filters property names or enum values (matches lists them), kind=any|struct|enum. typeName returns one type's C++-like definition, its inheritance chain and the types directly derived from it. Names carry no A/U/F prefix.")]
+    public Task<CallToolResult> SearchMappings(CancellationToken cancellationToken, string sessionId = Live, string query = "", string kind = "any", string property = "", string typeName = "", int offset = 0, int limit = 100) =>
+        Run("fmodel_search_mappings", () => service.SearchMappings(sessionId, query, kind, property, typeName, offset, limit, cancellationToken));
+
     [McpServerTool(Name = "fmodel_inspect_data_file", ReadOnly = true, OpenWorld = false),
      Description("Parse a nonpackage Unreal data file as locres (localization), locmeta (localization metadata) or binaryConfig (binary INI cache). Returns JSON fields/array entries with optional RFC6901 pointer and pagination. Use read_file for ordinary text and load_registry for AssetRegistry.bin.")]
     public Task<CallToolResult> InspectDataFile(string path, string format, CancellationToken cancellationToken, string sessionId = Live, string pointer = null, int offset = 0, int limit = 100) =>

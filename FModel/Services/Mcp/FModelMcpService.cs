@@ -67,7 +67,7 @@ public sealed partial class FModelMcpService
         {
             "the game currently loaded in FModel (sessionId=live, keys/mappings shared with the app)",
             "extra saved FModel games for comparison (open_saved_game / open_game)",
-            "game diagnosis: engine version evidence, mappings, archives (game_info)",
+            "game diagnosis: engine version evidence, mappings, archives (game_info)", "mapping type search (search_mappings)",
             "browse/search", "package exports/properties/imports/names", "package references (hard/soft dependencies, referencers)", "Blueprint member usages (find_member_usages)", "sound usages (find_audio_usages)", "asset registry", "localization",
             "text/binary reads", "texture preview", "Blueprint pseudocode", "Verse source recovery",
             "raw/JSON/texture/audio/mesh/animation/material/world export jobs", "session comparison", "asset content diff between sessions (diff_asset)",
