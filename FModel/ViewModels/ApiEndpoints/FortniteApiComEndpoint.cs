@@ -45,12 +45,12 @@ public class FortniteApiComEndpoint : AbstractApiProvider
         if (_versions is not { Length: > 0 })
             return null;
 
-        var ready = _versions.Where(v => v.IsReady && !string.IsNullOrEmpty(v.Id)).ToArray();
-        if (ready.Length == 0)
-            return null;
-
-        return ready.FirstOrDefault(v => v.IsPrevious) ??
-               (ready.Length > 1 ? ready[1] : ready[0]);
+        // 一つ前のビルドは読み込みが止まっている (HIBERNATING) ことが多いが、書き出しはできる。
+        // 状態で絞ると previous が外れて最新 (latest) を「一つ前」として返してしまうので、状態は見ない
+        var known = _versions.Where(v => !string.IsNullOrEmpty(v.Id)).ToArray();
+        return known.FirstOrDefault(v => v.IsPrevious) ??
+               known.FirstOrDefault(v => !v.IsLatest && v.IsReady) ??
+               known.FirstOrDefault(v => !v.IsLatest);
     }
 
     /// <summary>

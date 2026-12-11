@@ -1,0 +1,150 @@
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using FModel.Framework;
+using FModel.ViewModels.ApiEndpoints.Models;
+using Newtonsoft.Json;
+using RestSharp;
+using Serilog;
+
+namespace FModel.ViewModels.ApiEndpoints;
+
+/// <summary>FLJP API (fljpapi.jp)。Fortnite のビルド間の差分などを取る</summary>
+public class FljpApiEndpoint : AbstractApiProvider
+{
+    private const string ChangesFileUrl = "https://fljpapi.jp/api/v1/changes/file";
+    private const string VersionsUrl = "https://fljpapi.jp/api/v1/versions";
+
+    public FljpApiEndpoint(RestClient client) : base(client) { }
+
+    /// <summary>
+    /// 1 ファイルの、ビルド間で変わった行を取る。アセットはサーバー側で JSON にしてから比較される。
+    /// </summary>
+    /// <param name="path">仮想パス (例: FortniteGame/Content/Athena/Items/Foo.uasset)</param>
+    /// <param name="from">比較元のビルド。"previous"、"43.10"、ビルド名のどれでもよい</param>
+    /// <param name="to">比較先のビルド。null なら API 側の現在のビルド</param>
+    public async Task<FljpFileChangesResult> GetFileChangesAsync(string path, string from, string to, CancellationToken token)
+    {
+        var request = new FRestRequest(ChangesFileUrl)
+        {
+            // 古いビルドをサーバー側で読み込むことがあるので長めに待つ
+            Timeout = TimeSpan.FromSeconds(120)
+        };
+        request.AddQueryParameter("path", path);
+        request.AddQueryParameter("from", from);
+        if (!string.IsNullOrEmpty(to)) request.AddQueryParameter("to", to);
+        request.AddQueryParameter("format", "json");
+
+        var response = await _client.ExecuteAsync(request, token).ConfigureAwait(false);
+        Log.Information("[{Method}] [{Status}({StatusCode})] '{Resource}'", request.Method, response.StatusDescription, (int) response.StatusCode, response.ResponseUri?.OriginalString);
+
+        if (!response.IsSuccessful || string.IsNullOrEmpty(response.Content))
+            return new FljpFileChangesResult { Error = DescribeFailure(response) };
+
+        try
+        {
+            var changes = JsonConvert.DeserializeObject<FljpFileChanges>(response.Content);
+            return changes?.Change == null
+                ? new FljpFileChangesResult { Error = "Unexpected response from FLJP API" }
+                : new FljpFileChangesResult { Changes = changes };
+        }
+        catch (JsonException e)
+        {
+            return new FljpFileChangesResult { Error = $"Unexpected response from FLJP API: {e.Message}" };
+        }
+    }
+
+    /// <summary>
+    /// 比較先のビルドと、その一つ前のビルドの名前を、API が知っているビルドの中からバージョン番号で選ぶ。
+    /// API の "previous" はアーカイブした日時の新しい順で選ぶので、後から取り込んだ古いビルド
+    /// (例: 44.00 に対して 43.11 ではなく 43.10) を返すことがある。それを避けるため自前で決める。
+    /// </summary>
+    /// <param name="toBuild">
+    /// 比較先。ビルド名 (LIVE)、"44.00" のようなバージョン (ローカルのインストール。API にあるその版の最新のビルドを使う)、
+    /// null なら API の現在のビルド
+    /// </param>
+    /// <returns>決められなければ null</returns>
+    public async Task<(string From, string To)?> ResolveBuildsAsync(string toBuild, CancellationToken token)
+    {
+        var request = new FRestRequest(VersionsUrl);
+        var response = await _client.ExecuteAsync(request, token).ConfigureAwait(false);
+        Log.Information("[{Method}] [{Status}({StatusCode})] '{Resource}'", request.Method, response.StatusDescription, (int) response.StatusCode, response.ResponseUri?.OriginalString);
+        if (!response.IsSuccessful || string.IsNullOrEmpty(response.Content))
+            return null;
+
+        FljpVersions versions;
+        try
+        {
+            versions = JsonConvert.DeserializeObject<FljpVersions>(response.Content);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (versions?.Builds is not { Count: > 0 })
+            return null;
+
+        var builds = versions.Builds
+            .Select(b => (b.Build, Key: ParseBuild(b.Build)))
+            .Where(x => x.Key != null)
+            .OrderByDescending(x => x.Key.Value)
+            .ToList();
+
+        var to = string.IsNullOrEmpty(toBuild) ? versions.LiveBuild : toBuild;
+        if (ParseBuild(to) == null)
+        {
+            // バージョンだけのときは、その版の中でいちばん新しいビルド。API に無い版なら比較できない
+            if (!System.Version.TryParse(to, out var version))
+                return null;
+            to = builds.Where(x => x.Key.Value.Version == version).Select(x => x.Build).FirstOrDefault();
+        }
+
+        var target = ParseBuild(to);
+        if (target == null)
+            return null;
+
+        // 比較先より古いもののうち、いちばん新しいもの（同じバージョンなら CL の大きい方）
+        var from = builds
+            .Where(x => x.Key.Value.CompareTo(target.Value) < 0)
+            .Select(x => x.Build)
+            .FirstOrDefault();
+        return from == null ? null : (from, to);
+    }
+
+    // "++Fortnite+Release-43.11-CL-60803671-Windows" → (43.11, 60803671)。比べられる形でなければ null
+    private static (System.Version Version, long Changelist)? ParseBuild(string build)
+    {
+        if (string.IsNullOrEmpty(build))
+            return null;
+
+        var match = Regex.Match(build, @"Release-(\d+(?:\.\d+)+)-CL-(\d+)");
+        if (!match.Success || !System.Version.TryParse(match.Groups[1].Value, out var version))
+            return null;
+
+        long.TryParse(match.Groups[2].Value, out var changelist);
+        return (version, changelist);
+    }
+
+    // 比較できないときは ProblemDetails の detail をそのまま見せる（どのビルドが足りないか書いてある）
+    private static string DescribeFailure(RestResponse response)
+    {
+        if (!string.IsNullOrEmpty(response.Content))
+        {
+            try
+            {
+                var problem = JsonConvert.DeserializeObject<FljpProblem>(response.Content);
+                if (!string.IsNullOrEmpty(problem?.Detail))
+                    return string.IsNullOrEmpty(problem.Title) ? problem.Detail : $"{problem.Title}: {problem.Detail}";
+            }
+            catch (JsonException)
+            {
+                // ProblemDetails でなければ下のステータスだけ返す
+            }
+        }
+
+        return response.ErrorMessage ?? $"HTTP {(int) response.StatusCode} {response.StatusDescription}";
+    }
+}

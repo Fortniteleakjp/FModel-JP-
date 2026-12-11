@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using FModel.Services;
+using FModel.ViewModels.ApiEndpoints.Models;
 using FModel.Views.Resources.Controls;
 using FModel.Views.Resources.Controls.Diff;
 
@@ -20,6 +22,7 @@ public partial class CUE4ParseViewModel
     /// <summary>
     /// Compares the local (current) state of <paramref name="assetPath"/> against the same asset in the previously
     /// shipped build, fetched from api.fortniteapi.com. Local content is shown on the right, the API one on the left.
+    /// FLJP API の changes/file で比較できればそれを使い、できなければ api.fortniteapi.com の書き出しと比べる。
     /// </summary>
     public async Task ShowApiAssetDiff(string assetPath, CancellationToken token = default)
     {
@@ -32,6 +35,10 @@ public partial class CUE4ParseViewModel
 
         var apiPath = assetPath.Replace('\\', '/');
         var extension = Path.GetExtension(apiPath).TrimStart('.');
+
+        // まず FLJP API の changes/file で一つ前のビルドとの差分を取る。取れなかったときだけ従来の比較に回す
+        if (await TryShowFljpFileDiff(apiPath, extension, token).ConfigureAwait(false))
+            return;
         if (!_apiDiffableExtensions.Contains(extension))
         {
             FLogger.Append(ELog.Warning, () =>
@@ -87,5 +94,133 @@ public partial class CUE4ParseViewModel
 
             SetDiffTabContent(titleExtra, diffContent);
         });
+    }
+
+    /// <summary>
+    /// FLJP API の changes/file で、一つ前のビルドから <paramref name="apiPath"/> がどう変わったかを表示する。
+    /// API は変わった箇所 (hunk) しか返さないので、その範囲だけを左右に並べる。
+    /// 比較できなかったときは false を返す（呼び出し元が従来の比較に回す）。
+    /// </summary>
+    private async Task<bool> TryShowFljpFileDiff(string apiPath, string extension, CancellationToken token)
+    {
+        FljpFileChangesResult result;
+        try
+        {
+            // LIVE で読んだときはそのビルド、ローカルのインストールはその版 ("44.00") を比較先にする。
+            // 比較元は API の "previous" に任せず、バージョン番号で一つ前のビルドを選ぶ
+            var api = ApplicationService.ApiEndpointView.FljpApi;
+            var builds = await api.ResolveBuildsAsync(LiveBuildVersion ?? CosmoImageService.GetVersion(), token).ConfigureAwait(false);
+            result = builds is { } b
+                ? await api.GetFileChangesAsync(apiPath, b.From, b.To, token).ConfigureAwait(false)
+                : new FljpFileChangesResult { Error = "this build is not archived by FLJP API" };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            result = new FljpFileChangesResult { Error = e.Message };
+        }
+
+        var fileName = Path.GetFileName(apiPath);
+        if (!result.IsSuccess)
+        {
+            FLogger.Append(ELog.Warning, () =>
+                FLogger.Text($"FLJP API could not compare {fileName}, using api.fortniteapi.com instead ({result.Error})", Constants.WHITE, true));
+            return false;
+        }
+
+        var changes = result.Changes;
+        var titleExtra = $"{fileName} ({ShortBuildName(changes.From)} → {ShortBuildName(changes.To)})";
+
+        switch (changes.Change)
+        {
+            case "added":
+            case "removed":
+            case "binary":
+                // 行の差分が無いもの。サーバーの説明をログに出し、中身は従来の比較で見せる
+                FLogger.Append(ELog.Information, () =>
+                    FLogger.Text($"FLJP API: {fileName} is {changes.Change} ({changes.Message})", Constants.WHITE, true));
+                return false;
+            case "unchanged":
+                Application.Current.Dispatcher.Invoke(() => SetDiffTabContent(titleExtra, new SameDataMessage()));
+                return true;
+        }
+
+        if (changes.Truncated)
+        {
+            FLogger.Append(ELog.Warning, () =>
+                FLogger.Text($"FLJP API: the diff of {fileName} is too large and was cut short", Constants.WHITE, true));
+        }
+
+        FLogger.Append(ELog.Information, () =>
+            FLogger.Text($"FLJP API: {fileName} +{changes.AddedLines} -{changes.RemovedLines} lines ({changes.From} → {changes.To})", Constants.WHITE, true));
+
+        var (left, right) = BuildSidesFromHunks(changes.Hunks);
+        await Application.Current.Dispatcher.Invoke(async () =>
+        {
+            var viewer = new DataDiffViewer(SplitIntoChunks(left), SplitIntoChunks(right), extension);
+            await viewer.Initialize();
+            SetDiffTabContent(titleExtra, viewer);
+        });
+        return true;
+    }
+
+    /// <summary>
+    /// hunk の行を比較元（' ' と '-'）と比較先（' ' と '+'）に振り分ける。
+    /// hunk の境目には両側に同じ見出し行を入れ、どこからどこまでが変わった範囲かわかるようにする。
+    /// </summary>
+    private static (string Left, string Right) BuildSidesFromHunks(IEnumerable<FljpDiffHunk> hunks)
+    {
+        var left = new StringBuilder();
+        var right = new StringBuilder();
+
+        foreach (var hunk in hunks ?? [])
+        {
+            if (!string.IsNullOrEmpty(hunk.Header))
+            {
+                left.AppendLine(hunk.Header);
+                right.AppendLine(hunk.Header);
+            }
+
+            foreach (var line in hunk.Lines ?? [])
+            {
+                if (string.IsNullOrEmpty(line))
+                {
+                    left.AppendLine();
+                    right.AppendLine();
+                    continue;
+                }
+
+                var text = line[1..];
+                switch (line[0])
+                {
+                    case '-':
+                        left.AppendLine(text);
+                        break;
+                    case '+':
+                        right.AppendLine(text);
+                        break;
+                    default:
+                        left.AppendLine(text);
+                        right.AppendLine(text);
+                        break;
+                }
+            }
+        }
+
+        return (left.ToString(), right.ToString());
+    }
+
+    // "++Fortnite+Release-44.00-CL-61084164-Windows" → "44.00"。形が違えばそのまま返す
+    private static string ShortBuildName(string build)
+    {
+        if (string.IsNullOrEmpty(build)) return "?";
+        var start = build.IndexOf("Release-", StringComparison.Ordinal);
+        if (start < 0) return build;
+        start += "Release-".Length;
+        var end = build.IndexOf('-', start);
+        return end > start ? build[start..end] : build[start..];
     }
 }
