@@ -20,6 +20,7 @@ using CUE4Parse.UE4.Wwise;
 using CUE4Parse_Conversion.Textures;
 using FModel.Extensions;
 using FModel.Framework;
+using FModel.Services;
 using FModel.Settings;
 using FModel.Views.Resources.Controls.Diff;
 using Newtonsoft.Json;
@@ -117,6 +118,7 @@ public partial class CUE4ParseViewModel
     /// </summary>
     private void SetDiffTabContent(string titleExtra, object diffContent)
     {
+        ApplicationService.ApplicationView.IsAssetsExplorerVisible = false; // the explorer covers the tabs
         var existingTab = TabControl.TabsItems.FirstOrDefault(tab => tab.ParentExportType == "Diff");
         if (existingTab != null)
         {
