@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CUE4Parse.FileProvider.Objects;
+using CUE4Parse.UE4.Wwise;
 
 namespace FModel.Services.Mcp;
 
@@ -124,6 +125,28 @@ public sealed partial class FModelMcpService
             {
                 path = u.Path, kind = u.Kind.ToString(), member = u.Member, usedIn = u.UsedIn, functionName = u.FunctionName,
                 count = u.Count, exact = u.IsExact
+            }).ToArray(), offset, limit)
+        };
+    }
+
+    /// <summary>音がどこで使われているか (<see cref="AudioReverseLookup"/>。画面の「音の使用箇所」と同じ)</summary>
+    public async Task<object> AudioUsages(string id, string path, string audioName, int offset, int limit, CancellationToken ct)
+    {
+        ValidatePage(offset, limit);
+        if (string.IsNullOrWhiteSpace(audioName)) audioName = null;
+
+        McpSession s = null;
+        var file = (GameFile) await InSession(id, session => File(s = session, path), ct);
+        var (result, pending) = await Lookup(s, "audio usages", $"{file.Path}|{audioName}", l => s.IsLive
+            ? AudioReverseLookup.Run(Cue4Parse, file, audioName, l.Cancellation.Token)
+            : AudioReverseLookup.Run(s.Provider, () => new WwiseProvider(s.Provider, s.Directory), file, audioName, l.Cancellation.Token), ct);
+        return pending ?? new
+        {
+            target = result.TargetName, mediaIds = result.MediaIds, indexedWwiseEvents = result.IndexedEventCount,
+            maxDepth = AudioReverseLookup.MaxDepth, notes = result.Notes.Select(n => n.ToString()).ToArray(),
+            data = Paginate(result.Usages.Select(u => new
+            {
+                path = u.Path, name = u.Name, className = u.ClassName, depth = u.Depth, via = u.Via, detail = u.Detail, wwiseEvent = u.IsWwiseEvent
             }).ToArray(), offset, limit)
         };
     }

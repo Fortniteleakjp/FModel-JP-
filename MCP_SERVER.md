@@ -4,7 +4,7 @@ FModel JP に、AI アシスタント（Claude Desktop / Claude Code / Codex な
 
 - 参考実装: [plu1337/fmodel-mcp](https://github.com/plu1337/fmodel-mcp)（GPL-3.0。FModel と同じライセンス）
 - ソース: [`FModel/Services/Mcp/`](FModel/Services/Mcp/)（12 ファイル）+ [`FModel/Program.cs`](FModel/Program.cs)
-- ツール 42 個（参考実装の 34 個 + FModel JP 独自 8 個）、リソース 5 個、プロンプト 5 個
+- ツール 43 個（参考実装の 34 個 + FModel JP 独自 9 個）、リソース 5 個、プロンプト 5 個
 
 ---
 
@@ -193,7 +193,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | [`Services/Mcp/McpRelayInstaller.cs`](FModel/Services/Mcp/McpRelayInstaller.cs) | 埋め込んだ自己完結型中継を内容のハッシュ別に配置。実行中の中継を上書きしない |
 | [`Services/Mcp/McpRelay.cs`](FModel/Services/Mcp/McpRelay.cs) | stdio ⇄ 名前付きパイプの中継、`--launch` 時の FModel 起動 |
 | [`Services/Mcp/McpHost.cs`](FModel/Services/Mcp/McpHost.cs) | パイプの待ち受け、SDK サーバーの生成、ツール等の登録 |
-| [`Services/Mcp/FModelMcpTools.cs`](FModel/Services/Mcp/FModelMcpTools.cs) | **プロトコル境界**。42 ツールの宣言（名前・説明・注釈）、`Run()` による JSON 化とエラー分類 |
+| [`Services/Mcp/FModelMcpTools.cs`](FModel/Services/Mcp/FModelMcpTools.cs) | **プロトコル境界**。43 ツールの宣言（名前・説明・注釈）、`Run()` による JSON 化とエラー分類 |
 | [`Services/Mcp/McpWorkflowContent.cs`](FModel/Services/Mcp/McpWorkflowContent.cs) | AI 向けガイド（instructions）、リソース 5 個、プロンプト 5 個 |
 | [`Services/Mcp/FModelMcpService.cs`](FModel/Services/Mcp/FModelMcpService.cs) | 中核：セッション管理、アーカイブ、鍵、マッピング、共通補助（パス解決・ページング・エラー整形） |
 | [`Services/Mcp/FModelMcpService.SavedGames.cs`](FModel/Services/Mcp/FModelMcpService.SavedGames.cs) | FModel に保存済みのゲームの一覧と、それを追加セッションとして開く処理 |
@@ -263,6 +263,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | `get_properties` | [`Properties`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L159) | export 1 つを FModel と同じ JSON に。JSON Pointer で掘れる |
 | `find_references` | [`References`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L172) | `dependencies`（インポート）/ `soft_dependencies`（ソフト参照）/ `referencers`（参照元。pak・ルーズファイルは全パッケージのインポートから索引を作る） |
 | `find_member_usages` 🆕 | [`MemberUsages`](FModel/Services/Mcp/FModelMcpService.Lookups.cs) | Blueprint の関数・変数を呼ぶ／読む／書く／バインドする／上書きするアセット。画面の「メンバー使用箇所」と同じ検索と索引 |
+| `find_audio_usages` 🆕 | [`AudioUsages`](FModel/Services/Mcp/FModelMcpService.Lookups.cs) | 音を使うアセット。Wwise イベントと、それをインポートするパッケージを 3 段上まで。画面の「音の使用箇所」と同じ検索 |
 | `inspect_data_file` | [`InspectDataFile`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L309) | locres / locmeta / binaryConfig |
 | `decompile_blueprint` | [`DecompileBlueprint`](FModel/Services/Mcp/FModelMcpService.Code.cs#L16) | BP の擬似 C++ |
 | `recover_verse` 🆕 | [`RecoverVerse`](FModel/Services/Mcp/FModelMcpService.Code.cs#L57) | クック済み Verse からソースを復元（JP 独自） |

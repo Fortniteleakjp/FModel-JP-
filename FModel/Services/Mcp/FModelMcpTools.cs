@@ -213,6 +213,11 @@ public sealed class FModelMcpTools(FModelMcpService service)
     public Task<CallToolResult> MemberUsages(string member, CancellationToken cancellationToken, string sessionId = Live, string kind = "any", string scope = "", int offset = 0, int limit = 100) =>
         Run("fmodel_find_member_usages", () => service.MemberUsages(sessionId, member, kind, scope, offset, limit, cancellationToken));
 
+    [McpServerTool(Name = "fmodel_find_audio_usages", ReadOnly = true, OpenWorld = false),
+     Description("FModel JP: find what uses a sound: Wwise events playing the media, and packages importing the sound or those events up to 3 levels (depth=1 is direct use, via names the link). path: a SoundWave/SoundCue, AkMediaAsset, AkAudioEvent or .wem file. audioName: only for one sound extracted from an event or soundbank, as FModel names it, for example 'Play_Foo (123456)'. Check notes: NotIoStore means package references were not searched. The first search indexes every Wwise event: while it returns status=running, call it again with the same arguments.")]
+    public Task<CallToolResult> AudioUsages(string path, CancellationToken cancellationToken, string sessionId = Live, string audioName = "", int offset = 0, int limit = 100) =>
+        Run("fmodel_find_audio_usages", () => service.AudioUsages(sessionId, path, audioName, offset, limit, cancellationToken));
+
     [McpServerTool(Name = "fmodel_inspect_data_file", ReadOnly = true, OpenWorld = false),
      Description("Parse a nonpackage Unreal data file as locres (localization), locmeta (localization metadata) or binaryConfig (binary INI cache). Returns JSON fields/array entries with optional RFC6901 pointer and pagination. Use read_file for ordinary text and load_registry for AssetRegistry.bin.")]
     public Task<CallToolResult> InspectDataFile(string path, string format, CancellationToken cancellationToken, string sessionId = Live, string pointer = null, int offset = 0, int limit = 100) =>
