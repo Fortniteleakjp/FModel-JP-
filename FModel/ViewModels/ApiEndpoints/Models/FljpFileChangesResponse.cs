@@ -56,6 +56,15 @@ public class FljpFileChangesResult
     public bool IsSuccess => Changes != null;
 }
 
+/// <summary>export で取った .locres（名前空間 → キー → 文字列）。取れなかったときは <see cref="Error"/> に理由が入る</summary>
+public class FljpLocresResult
+{
+    public Dictionary<string, Dictionary<string, string>> Entries { get; init; }
+    public string Error { get; init; }
+
+    public bool IsSuccess => Entries != null;
+}
+
 /// <summary>FLJP API の GET /api/v1/versions の応答</summary>
 public class FljpVersions
 {

@@ -283,7 +283,7 @@ public class ChangedFilesViewModel : ViewModel
         return await api.GetChangedFilesAsync(b.From, b.To, token, progress).ConfigureAwait(false);
     }
 
-    /// <summary>選んだファイルが前のビルドからどう変わったかを changes/file で取って表示する</summary>
+    /// <summary>選んだファイルが前のビルドからどう変わったかを changes/file で取って表示する（.locres は export で両方の中身を取る）</summary>
     private async Task LoadDetail(ChangedFileItem item)
     {
         _detailCancellation?.Cancel();
@@ -301,6 +301,12 @@ public class ChangedFilesViewModel : ViewModel
         {
             await Task.Delay(DetailDelay, token);
             var (from, to) = _builds;
+
+            // locres はバイト単位の違いしか返らないので、両方のビルドの中身を取ってキーごとに比べる。取れなければ従来の表示にする
+            if (item.Kind == "modified" && item.Path.EndsWith(".locres", StringComparison.OrdinalIgnoreCase) &&
+                await LoadLocresDetail(item.Path, from, to, token))
+                return;
+
             var result = await Task.Run(() => ApplicationService.ApiEndpointView.FljpApi.GetFileChangesAsync(item.Path, from, to, token), token);
             token.ThrowIfCancellationRequested(); // 中断した通信は例外ではなく失敗として返ってくる
 
@@ -333,6 +339,100 @@ public class ChangedFilesViewModel : ViewModel
         catch (Exception e)
         {
             DetailMessage = Text("UI_ChangedFiles_Failed", e.Message);
+        }
+    }
+
+    /// <summary>両方のビルドの .locres を取り、追加・変更・削除された文字列を表示する。取れなかったときは false</summary>
+    private async Task<bool> LoadLocresDetail(string path, string from, string to, CancellationToken token)
+    {
+        var api = ApplicationService.ApiEndpointView.FljpApi;
+        var results = await Task.WhenAll(
+            Task.Run(() => api.GetLocresAsync(path, from, token), token),
+            Task.Run(() => api.GetLocresAsync(path, to, token), token));
+        token.ThrowIfCancellationRequested();
+
+        if (results.FirstOrDefault(x => !x.IsSuccess) is { } failed)
+        {
+            FLogger.Append(ELog.Warning, () => FLogger.Text($"FLJP API: could not read {path} of both builds ({failed.Error})", Constants.WHITE, true));
+            return false;
+        }
+
+        int added = 0, modified = 0, removed = 0, total = 0;
+        var text = await Task.Run(() => FormatLocres(results[0].Entries, results[1].Entries, out added, out modified, out removed, out total), token);
+        token.ThrowIfCancellationRequested();
+
+        var changed = added + modified + removed > 0;
+        DetailKind = "modified";
+        DetailLineCounts = changed ? Text("UI_ChangedFiles_LocresCounts", $"{added:N0}", $"{modified:N0}", $"{removed:N0}") : string.Empty;
+        DetailMessage = string.Join("\n", new[]
+        {
+            Text("UI_ChangedFiles_LocresMessage", $"{total:N0}"),
+            changed ? Text("UI_ChangedFiles_Legend") : Text("UI_ChangedFiles_LocresUnchanged")
+        });
+        DetailText = text;
+        return true;
+    }
+
+    /// <summary>
+    /// .locres を名前空間とキーで突き合わせる。変わった文字列は前（-）と後（+）を、追加・削除された文字列はその文字列を、
+    /// "名前空間 / キー" の行の下に出す
+    /// </summary>
+    private static string FormatLocres(Dictionary<string, Dictionary<string, string>> oldEntries, Dictionary<string, Dictionary<string, string>> newEntries,
+        out int added, out int modified, out int removed, out int total)
+    {
+        var oldTexts = Flatten(oldEntries);
+        var newTexts = Flatten(newEntries);
+        total = newTexts.Count;
+
+        var modifiedKeys = newTexts.Where(x => oldTexts.TryGetValue(x.Key, out var old) && old != x.Value).Select(x => x.Key).Order(StringComparer.Ordinal).ToList();
+        var addedKeys = newTexts.Keys.Where(x => !oldTexts.ContainsKey(x)).Order(StringComparer.Ordinal).ToList();
+        var removedKeys = oldTexts.Keys.Where(x => !newTexts.ContainsKey(x)).Order(StringComparer.Ordinal).ToList();
+        (added, modified, removed) = (addedKeys.Count, modifiedKeys.Count, removedKeys.Count);
+
+        var builder = new StringBuilder();
+        var count = 0;
+        var cut = !AppendSection("UI_ChangedFiles_LocresModified", modifiedKeys, key => [('-', oldTexts[key]), ('+', newTexts[key])]) ||
+                  !AppendSection("UI_ChangedFiles_LocresAdded", addedKeys, key => [('+', newTexts[key])]) ||
+                  !AppendSection("UI_ChangedFiles_LocresRemoved", removedKeys, key => [('-', oldTexts[key])]);
+        return builder + (cut ? "\n…" : string.Empty);
+
+        bool AppendSection(string title, List<string> keys, Func<string, (char Sign, string Text)[]> lines)
+        {
+            if (keys.Count == 0)
+                return true;
+
+            if (builder.Length > 0) builder.Append("\n\n");
+            builder.Append(Text(title, $"{keys.Count:N0}"));
+            foreach (var key in keys)
+            {
+                count += 2;
+                if (count > MaxDiffLines)
+                    return false;
+
+                builder.Append("\n\n");
+                AppendLine(builder, " " + key);
+                foreach (var (sign, value) in lines(key))
+                {
+                    builder.Append('\n');
+                    // 改行を含む文字列も 1 行で見せる
+                    AppendLine(builder, sign + value.Replace("\r\n", "\\n").Replace("\n", "\\n"));
+                }
+            }
+
+            return true;
+        }
+
+        // "名前空間 / キー" → 文字列。名前空間が空ならキーだけ
+        static Dictionary<string, string> Flatten(Dictionary<string, Dictionary<string, string>> entries)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (ns, texts) in entries)
+            {
+                foreach (var (key, value) in texts ?? [])
+                    result[string.IsNullOrEmpty(ns) ? key : $"{ns} / {key}"] = value ?? string.Empty;
+            }
+
+            return result;
         }
     }
 

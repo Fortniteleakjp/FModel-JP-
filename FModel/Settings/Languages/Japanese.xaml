@@ -46,6 +46,12 @@
     <system:String x:Key="UI_ChangedFiles_StringsHunkReordered">── {0} か所目（並び順だけが変わりました） ──</system:String>
     <system:String x:Key="UI_ChangedFiles_Legend">緑の + は新しいビルドで増えたもの、赤の - は無くなったものです</system:String>
     <system:String x:Key="UI_ChangedFiles_StringsMessage">バイナリ形式のファイルのため、中に書かれている文字列を取り出して比べています。黄色の ~ は、場所が移動した文字列です</system:String>
+    <system:String x:Key="UI_ChangedFiles_LocresModified">── 変わった文字列（{0} 件） ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_LocresAdded">── 追加された文字列（{0} 件） ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_LocresRemoved">── 削除された文字列（{0} 件） ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_LocresCounts">追加 {0}　変更 {1}　削除 {2}</system:String>
+    <system:String x:Key="UI_ChangedFiles_LocresMessage">翻訳ファイルの中身を、名前空間とキーごとに比べています（全 {0} 件）</system:String>
+    <system:String x:Key="UI_ChangedFiles_LocresUnchanged">文字列は変わっていません。ファイルの中の並びなどだけが変わっています</system:String>
     <system:String x:Key="UI_ChangedFiles_SelectHint">ファイルを選ぶと、ここに変更内容を表示します</system:String>
     <system:String x:Key="UI_ChangedFiles_NotLocal">読み込んだゲームにはありません</system:String>
     <system:String x:Key="UI_ChangedFiles_Archive">アーカイブ</system:String>

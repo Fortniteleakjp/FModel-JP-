@@ -18,6 +18,7 @@ public class FljpApiEndpoint : AbstractApiProvider
     private const string ChangesFileUrl = "https://fljpapi.jp/api/v1/changes/file";
     private const string VersionsUrl = "https://fljpapi.jp/api/v1/versions";
     private const string ChangesListUrl = "https://fljpapi.jp/api/v1/changes/list";
+    private const string ExportUrl = "https://fljpapi.jp/api/v1/export";
 
     public FljpApiEndpoint(RestClient client) : base(client) { }
 
@@ -55,6 +56,41 @@ public class FljpApiEndpoint : AbstractApiProvider
         catch (JsonException e)
         {
             return new FljpFileChangesResult { Error = $"Unexpected response from FLJP API: {e.Message}" };
+        }
+    }
+
+    /// <summary>
+    /// 1 つのビルドの .locres を、名前空間 → キー → 文字列の形で取る（export に version を付けたもの）。
+    /// </summary>
+    /// <param name="path">仮想パス (例: FortniteGame/Content/Localization/Game/ja/Game.locres)</param>
+    /// <param name="build">読むビルド。読み込まれていなければサーバー側で読み込ませる</param>
+    public async Task<FljpLocresResult> GetLocresAsync(string path, string build, CancellationToken token)
+    {
+        var request = new FRestRequest(ExportUrl)
+        {
+            // 古いビルドをサーバー側で読み込むことがあるので長めに待つ
+            Timeout = TimeSpan.FromSeconds(120)
+        };
+        request.AddQueryParameter("path", path);
+        request.AddQueryParameter("version", build);
+        request.AddQueryParameter("loadVersion", "true");
+
+        var response = await _client.ExecuteAsync(request, token).ConfigureAwait(false);
+        Log.Information("[{Method}] [{Status}({StatusCode})] '{Resource}'", request.Method, response.StatusDescription, (int) response.StatusCode, response.ResponseUri?.OriginalString);
+
+        if (!response.IsSuccessful || string.IsNullOrEmpty(response.Content))
+            return new FljpLocresResult { Error = DescribeFailure(response) };
+
+        try
+        {
+            var entries = JsonConvert.DeserializeObject<Dictionary<string, Dictionary<string, string>>>(response.Content);
+            return entries == null
+                ? new FljpLocresResult { Error = "Unexpected response from FLJP API" }
+                : new FljpLocresResult { Entries = entries };
+        }
+        catch (JsonException e)
+        {
+            return new FljpLocresResult { Error = $"Unexpected response from FLJP API: {e.Message}" };
         }
     }
 
