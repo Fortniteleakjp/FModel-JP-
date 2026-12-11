@@ -52,6 +52,17 @@
     <system:String x:Key="UI_ChangedFiles_LocresCounts">Added {0}  Changed {1}  Removed {2}</system:String>
     <system:String x:Key="UI_ChangedFiles_LocresMessage">The translations are compared by namespace and key ({0} in all)</system:String>
     <system:String x:Key="UI_ChangedFiles_LocresUnchanged">No string changed, only the layout of the file did</system:String>
+    <system:String x:Key="UI_ChangedFiles_AssetMessage">The assets of both builds are parsed to JSON with CUE4Parse and compared by export and property</system:String>
+    <system:String x:Key="UI_ChangedFiles_Export">── {0} ({1}) ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_ExportAdded">── {0} ({1}): added export ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_ExportRemoved">── {0} ({1}): removed export ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_BinarySize">Size: {0} → {1} ({2}), {3}% of the file differs</system:String>
+    <system:String x:Key="UI_ChangedFiles_BinaryNoContent">FLJP API doesn't send the content of this file, so what changed inside can't be shown</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_stinfo">Shader type information (the index of a shader library). When a shader is added or removed, everything after it shifts, so most of the file looks changed</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_ushaderbytecode">A library of compiled shader code</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_ubulk">Bulk data (textures, meshes, sounds...) of the .uasset with the same name; see that .uasset for what changed</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_locres">A translation file</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_AssetRegistry">The asset registry; it changes whenever assets are added or modified</system:String>
     <system:String x:Key="UI_ChangedFiles_SelectHint">Select a file to see what changed</system:String>
     <system:String x:Key="UI_ChangedFiles_NotLocal">Not in the loaded game</system:String>
     <system:String x:Key="UI_ChangedFiles_Archive">Archive</system:String>

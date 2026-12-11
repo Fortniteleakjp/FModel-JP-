@@ -52,6 +52,17 @@
     <system:String x:Key="UI_ChangedFiles_LocresCounts">追加 {0}　変更 {1}　削除 {2}</system:String>
     <system:String x:Key="UI_ChangedFiles_LocresMessage">翻訳ファイルの中身を、名前空間とキーごとに比べています（全 {0} 件）</system:String>
     <system:String x:Key="UI_ChangedFiles_LocresUnchanged">文字列は変わっていません。ファイルの中の並びなどだけが変わっています</system:String>
+    <system:String x:Key="UI_ChangedFiles_AssetMessage">両方のビルドのアセットを CUE4Parse で JSON にし、エクスポートとプロパティごとに比べています</system:String>
+    <system:String x:Key="UI_ChangedFiles_Export">── {0}（{1}） ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_ExportAdded">── {0}（{1}）: 追加されたエクスポート ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_ExportRemoved">── {0}（{1}）: 無くなったエクスポート ──</system:String>
+    <system:String x:Key="UI_ChangedFiles_BinarySize">大きさ: {0} → {1}（{2}）。ファイルの {3}% が変わっています</system:String>
+    <system:String x:Key="UI_ChangedFiles_BinaryNoContent">FLJP API からはこのファイルの中身が届かないため、中で何が変わったかは表示できません</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_stinfo">シェーダーの種類の情報（シェーダーライブラリの目録）です。シェーダーが増えたり減ったりすると、その後ろがまるごとずれるため、ほぼ全体が変わったように見えます</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_ushaderbytecode">シェーダーのコードをまとめたライブラリです</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_ubulk">同じ名前の .uasset が使う大きなデータ（テクスチャ・メッシュ・音など）です。何が変わったかは .uasset のほうで確認できます</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_locres">翻訳ファイルです</system:String>
+    <system:String x:Key="UI_ChangedFiles_About_AssetRegistry">アセットの登録情報（アセットレジストリ）です。アセットが追加・変更されると書き換わります</system:String>
     <system:String x:Key="UI_ChangedFiles_SelectHint">ファイルを選ぶと、ここに変更内容を表示します</system:String>
     <system:String x:Key="UI_ChangedFiles_NotLocal">読み込んだゲームにはありません</system:String>
     <system:String x:Key="UI_ChangedFiles_Archive">アーカイブ</system:String>

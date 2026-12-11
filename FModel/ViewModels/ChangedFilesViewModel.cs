@@ -13,6 +13,8 @@ using FModel.Framework;
 using FModel.Services;
 using FModel.ViewModels.ApiEndpoints.Models;
 using FModel.Views.Resources.Controls;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace FModel.ViewModels;
 
@@ -307,6 +309,11 @@ public class ChangedFilesViewModel : ViewModel
                 await LoadLocresDetail(item.Path, from, to, token))
                 return;
 
+            // アセットは両方のビルドの JSON（CUE4Parse で読んだもの）を取り、エクスポートとプロパティごとに比べる。
+            // 取れないときや違いが見つからないときは、従来の行の差分にする
+            if (item.Kind == "modified" && IsPackage(item.Path) && await LoadAssetDetail(item.Path, from, to, token))
+                return;
+
             var result = await Task.Run(() => ApplicationService.ApiEndpointView.FljpApi.GetFileChangesAsync(item.Path, from, to, token), token);
             token.ThrowIfCancellationRequested(); // 中断した通信は例外ではなく失敗として返ってくる
 
@@ -436,13 +443,159 @@ public class ChangedFilesViewModel : ViewModel
         }
     }
 
+    /// <summary>テキストにできないファイル: 大きさと変わった割合、どういうファイルか、中身を見せられない理由</summary>
+    private static string DescribeBinary(FljpFileChanges changes)
+    {
+        var lines = new List<string> { Text("UI_ChangedFiles_BinaryMessage", $"{changes.Difference?.DifferingBytes ?? 0:N0}") };
+        if (changes.Difference is { } difference && Math.Max(difference.OldBytes, difference.NewBytes) > 0)
+        {
+            var delta = difference.NewBytes - difference.OldBytes;
+            var deltaText = delta == 0 ? "±0" : (delta > 0 ? "+" : "-") + StringExtensions.GetReadableSize(Math.Abs(delta));
+            var percent = difference.DifferingBytes * 100.0 / Math.Max(difference.OldBytes, difference.NewBytes);
+            lines.Add(Text("UI_ChangedFiles_BinarySize", StringExtensions.GetReadableSize(difference.OldBytes),
+                StringExtensions.GetReadableSize(difference.NewBytes), deltaText, $"{percent:0.#}"));
+        }
+
+        if (AboutKey(changes.Path) is { } about)
+            lines.Add(Text(about));
+        lines.Add(Text("UI_ChangedFiles_BinaryNoContent"));
+        if ((changes.NewError ?? changes.OldError) is { } error)
+            lines.Add(error);
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>テキストにできない主なファイルの説明の翻訳キー</summary>
+    private static string AboutKey(string path)
+    {
+        var name = path?[(path.LastIndexOf('/') + 1)..] ?? string.Empty;
+        var extension = name[(name.LastIndexOf('.') + 1)..].ToLowerInvariant();
+        return extension switch
+        {
+            "stinfo" => "UI_ChangedFiles_About_stinfo",
+            "ushaderbytecode" => "UI_ChangedFiles_About_ushaderbytecode",
+            "ubulk" or "uptnl" or "uexp" => "UI_ChangedFiles_About_ubulk",
+            "locres" => "UI_ChangedFiles_About_locres",
+            "bin" when name.Contains("AssetRegistry", StringComparison.OrdinalIgnoreCase) => "UI_ChangedFiles_About_AssetRegistry",
+            _ => null
+        };
+    }
+
+    private static bool IsPackage(string path) =>
+        path.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".umap", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>両方のビルドのアセットの JSON を取り、エクスポートとプロパティごとの違いを表示する。取れないか違いが無ければ false</summary>
+    private async Task<bool> LoadAssetDetail(string path, string from, string to, CancellationToken token)
+    {
+        var api = ApplicationService.ApiEndpointView.FljpApi;
+        var results = await Task.WhenAll(
+            Task.Run(() => api.GetAssetJsonAsync(path, from, token), token),
+            Task.Run(() => api.GetAssetJsonAsync(path, to, token), token));
+        token.ThrowIfCancellationRequested();
+
+        if (results.FirstOrDefault(x => !x.IsSuccess) is { } failed)
+        {
+            FLogger.Append(ELog.Warning, () => FLogger.Text($"FLJP API: could not read {path} of both builds ({failed.Error})", Constants.WHITE, true));
+            return false;
+        }
+
+        int added = 0, modified = 0, removed = 0;
+        var text = await Task.Run(() => FormatAsset(AssetJsonDiff.Compare(results[0].Exports, results[1].Exports), out added, out modified, out removed), token);
+        token.ThrowIfCancellationRequested();
+        if (text.Length == 0)
+            return false;
+
+        DetailKind = "modified";
+        DetailLineCounts = Text("UI_ChangedFiles_LocresCounts", $"{added:N0}", $"{modified:N0}", $"{removed:N0}");
+        DetailMessage = Text("UI_ChangedFiles_AssetMessage") + "\n" + Text("UI_ChangedFiles_Legend");
+        DetailText = text;
+        return true;
+    }
+
+    /// <summary>
+    /// エクスポートごとに見出しを付け、変わったプロパティの場所（"Properties › Padding › Top" の形）の下に、
+    /// 前（-）と後（+）の値を出す
+    /// </summary>
+    private static string FormatAsset(List<AssetJsonDiff.ExportChanges> exports, out int added, out int modified, out int removed)
+    {
+        added = modified = removed = 0;
+        var builder = new StringBuilder();
+        var count = 0;
+        foreach (var export in exports)
+        {
+            if (builder.Length > 0) builder.Append("\n\n");
+            var key = export.Kind switch
+            {
+                '+' => "UI_ChangedFiles_ExportAdded",
+                '-' => "UI_ChangedFiles_ExportRemoved",
+                _ => "UI_ChangedFiles_Export"
+            };
+            builder.Append(Text(key, export.Name ?? "?", export.Type ?? "?"));
+            if (export.Kind == '+') added++;
+            if (export.Kind == '-') removed++;
+
+            foreach (var change in export.Changes)
+            {
+                if (++count > MaxDiffLines / 4)
+                {
+                    builder.Append("\n…");
+                    return builder.ToString();
+                }
+
+                switch (change.Kind)
+                {
+                    case '+': added++; break;
+                    case '-': removed++; break;
+                    default: modified++; break;
+                }
+
+                builder.Append("\n\n");
+                AppendLine(builder, " " + string.Join(" › ", change.Path));
+                if (change.Old != null) AppendValue(builder, '-', change.Old);
+                if (change.New != null) AppendValue(builder, '+', change.New);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private const int MaxInlineValueLength = 160;
+    private const int MaxValueLines = 40;
+
+    // 短い値は 1 行で、長いもの（構造体や配列）は字下げして出す
+    private static void AppendValue(StringBuilder builder, char sign, JToken value)
+    {
+        var inline = value switch
+        {
+            JValue { Type: JTokenType.String } text => (string) text,
+            _ when AssetJsonDiff.IsReference(value) => AssetJsonDiff.ReferenceText(value),
+            _ => value.ToString(Formatting.None)
+        };
+        if (inline.Length <= MaxInlineValueLength || value is JValue || AssetJsonDiff.IsReference(value))
+        {
+            builder.Append('\n');
+            AppendLine(builder, sign + inline.Replace("\r\n", "\\n").Replace("\n", "\\n"));
+            return;
+        }
+
+        var lines = value.ToString(Formatting.Indented).Split('\n');
+        foreach (var line in lines.Take(MaxValueLines))
+        {
+            builder.Append('\n');
+            AppendLine(builder, sign + "  " + line.TrimEnd('\r'));
+        }
+        if (lines.Length > MaxValueLines)
+        {
+            builder.Append('\n');
+            AppendLine(builder, sign + "  …");
+        }
+    }
+
     private static string DescribeChange(FljpFileChanges changes) => changes.Change switch
     {
         "added" => Text("UI_ChangedFiles_AddedMessage", $"{changes.LineCount ?? 0:N0}"),
         "removed" => Text("UI_ChangedFiles_RemovedMessage", $"{changes.LineCount ?? 0:N0}"),
         "unchanged" => Text("UI_ChangedFiles_UnchangedMessage"),
-        "binary" => Text("UI_ChangedFiles_BinaryMessage", $"{changes.Difference?.DifferingBytes ?? 0:N0}") +
-                    ((changes.NewError ?? changes.OldError) is { } error ? $"\n{error}" : string.Empty),
+        "binary" => DescribeBinary(changes),
         "modified" when changes.Truncated => Text("UI_ChangedFiles_DetailTruncated"),
         _ => string.Empty
     };

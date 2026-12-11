@@ -29,6 +29,8 @@ public class FljpFileChanges
 
 public class FljpByteDifference
 {
+    [J("oldBytes")] public long OldBytes { get; set; }
+    [J("newBytes")] public long NewBytes { get; set; }
     [J("differingBytes")] public long DifferingBytes { get; set; }
 }
 
@@ -63,6 +65,15 @@ public class FljpLocresResult
     public string Error { get; init; }
 
     public bool IsSuccess => Entries != null;
+}
+
+/// <summary>export で取ったアセットの JSON（エクスポートの配列）。取れなかったときは <see cref="Error"/> に理由が入る</summary>
+public class FljpAssetJsonResult
+{
+    public Newtonsoft.Json.Linq.JArray Exports { get; init; }
+    public string Error { get; init; }
+
+    public bool IsSuccess => Exports != null;
 }
 
 /// <summary>FLJP API の GET /api/v1/versions の応答</summary>

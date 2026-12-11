@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using FModel.Framework;
 using FModel.ViewModels.ApiEndpoints.Models;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using RestSharp;
 using Serilog;
 
@@ -91,6 +92,41 @@ public class FljpApiEndpoint : AbstractApiProvider
         catch (JsonException e)
         {
             return new FljpLocresResult { Error = $"Unexpected response from FLJP API: {e.Message}" };
+        }
+    }
+
+    /// <summary>
+    /// 1 つのビルドのアセットを、CUE4Parse で JSON にしたエクスポートの配列として取る（export に version を付けたもの）。
+    /// </summary>
+    /// <param name="path">仮想パス (例: FortniteGame/Content/Athena/Items/Foo.uasset)</param>
+    /// <param name="build">読むビルド。読み込まれていなければサーバー側で読み込ませる</param>
+    public async Task<FljpAssetJsonResult> GetAssetJsonAsync(string path, string build, CancellationToken token)
+    {
+        var request = new FRestRequest(ExportUrl)
+        {
+            // 古いビルドをサーバー側で読み込むことがあるので長めに待つ
+            Timeout = TimeSpan.FromSeconds(120)
+        };
+        request.AddQueryParameter("path", path);
+        request.AddQueryParameter("version", build);
+        request.AddQueryParameter("loadVersion", "true");
+
+        var response = await _client.ExecuteAsync(request, token).ConfigureAwait(false);
+        Log.Information("[{Method}] [{Status}({StatusCode})] '{Resource}'", request.Method, response.StatusDescription, (int) response.StatusCode, response.ResponseUri?.OriginalString);
+
+        if (!response.IsSuccessful || string.IsNullOrEmpty(response.Content))
+            return new FljpAssetJsonResult { Error = DescribeFailure(response) };
+
+        try
+        {
+            // { "hash", "entries", "bytes", "jsonOutput": [エクスポート...] }
+            return JObject.Parse(response.Content)["jsonOutput"] is JArray exports
+                ? new FljpAssetJsonResult { Exports = exports }
+                : new FljpAssetJsonResult { Error = "Unexpected response from FLJP API" };
+        }
+        catch (JsonException e)
+        {
+            return new FljpAssetJsonResult { Error = $"Unexpected response from FLJP API: {e.Message}" };
         }
     }
 
