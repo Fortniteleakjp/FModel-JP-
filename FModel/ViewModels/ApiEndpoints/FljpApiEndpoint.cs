@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -16,6 +17,7 @@ public class FljpApiEndpoint : AbstractApiProvider
 {
     private const string ChangesFileUrl = "https://fljpapi.jp/api/v1/changes/file";
     private const string VersionsUrl = "https://fljpapi.jp/api/v1/versions";
+    private const string ChangesListUrl = "https://fljpapi.jp/api/v1/changes/list";
 
     public FljpApiEndpoint(RestClient client) : base(client) { }
 
@@ -54,6 +56,54 @@ public class FljpApiEndpoint : AbstractApiProvider
         {
             return new FljpFileChangesResult { Error = $"Unexpected response from FLJP API: {e.Message}" };
         }
+    }
+
+    /// <summary>
+    /// ビルド間で追加・削除・変更されたファイルを、全ページ読んでまとめて返す。
+    /// </summary>
+    /// <param name="from">比較元のビルド</param>
+    /// <param name="to">比較先のビルド。null なら API 側の現在のビルド</param>
+    public async Task<FljpChangeListResult> GetChangedFilesAsync(string from, string to, CancellationToken token)
+    {
+        FljpChangeListSummary summary = null;
+        var changes = new List<FljpChangedFile>();
+
+        for (int page = 1, totalPages = 1; page <= totalPages; page++)
+        {
+            var request = new FRestRequest(ChangesListUrl)
+            {
+                // 初回はサーバー側で比較するので長めに待つ
+                Timeout = TimeSpan.FromSeconds(120)
+            };
+            request.AddQueryParameter("from", from);
+            if (!string.IsNullOrEmpty(to)) request.AddQueryParameter("to", to);
+            request.AddQueryParameter("page", page.ToString());
+
+            var response = await _client.ExecuteAsync(request, token).ConfigureAwait(false);
+            Log.Information("[{Method}] [{Status}({StatusCode})] '{Resource}'", request.Method, response.StatusDescription, (int) response.StatusCode, response.ResponseUri?.OriginalString);
+
+            if (!response.IsSuccessful || string.IsNullOrEmpty(response.Content))
+                return new FljpChangeListResult { Error = DescribeFailure(response) };
+
+            FljpChangeListPage result;
+            try
+            {
+                result = JsonConvert.DeserializeObject<FljpChangeListPage>(response.Content);
+            }
+            catch (JsonException e)
+            {
+                return new FljpChangeListResult { Error = $"Unexpected response from FLJP API: {e.Message}" };
+            }
+
+            if (result?.Summary == null)
+                return new FljpChangeListResult { Error = "Unexpected response from FLJP API" };
+
+            summary ??= result.Summary;
+            changes.AddRange(result.Changes ?? []);
+            totalPages = result.TotalPages;
+        }
+
+        return new FljpChangeListResult { Summary = summary, Changes = changes };
     }
 
     /// <summary>

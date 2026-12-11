@@ -23,6 +23,16 @@
     <system:String x:Key="UI_ArchivesInfo">アーカイブ情報</system:String>
     <system:String x:Key="UI_GameInfo">ゲーム・UE バージョン情報</system:String>
     <system:String x:Key="UI_MappingInfo">マッピング情報</system:String>
+    <system:String x:Key="UI_ChangedFiles">変更されたファイル（前のビルドとの比較）</system:String>
+    <system:String x:Key="UI_ChangedFiles_Filter">パスで絞り込み...</system:String>
+    <system:String x:Key="UI_ChangedFiles_Kind">変更</system:String>
+    <system:String x:Key="UI_ChangedFiles_OldSize">変更前のサイズ</system:String>
+    <system:String x:Key="UI_ChangedFiles_NewSize">変更後のサイズ</system:String>
+    <system:String x:Key="UI_ChangedFiles_Archive">アーカイブ</system:String>
+    <system:String x:Key="UI_ChangedFiles_Compare">選択したファイルを比較</system:String>
+    <system:String x:Key="UI_ChangedFiles_CopyPaths">パスをコピー</system:String>
+    <system:String x:Key="UI_ChangedFiles_Reload">再読み込み</system:String>
+    <system:String x:Key="UI_ChangedFiles_LoadIntoPackages">パッケージに表示</system:String>
     <system:String x:Key="UI_AssetsSharingTheSameNameAcross">このビューでは、異なるパッケージにある同名のアセットをまとめて表示します。エクスポートには影響しません。</system:String>
     <system:String x:Key="UI_Athena">Athena</system:String>
     <system:String x:Key="UI_AthenaBattlePassLevel">Athena バトルパスレベル</system:String>

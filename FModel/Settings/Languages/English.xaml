@@ -23,6 +23,16 @@
     <system:String x:Key="UI_ArchivesInfo">Archives Info</system:String>
     <system:String x:Key="UI_GameInfo">Game &amp; UE Version Info</system:String>
     <system:String x:Key="UI_MappingInfo">Mappings Info</system:String>
+    <system:String x:Key="UI_ChangedFiles">Changed Files (vs. Previous Build)</system:String>
+    <system:String x:Key="UI_ChangedFiles_Filter">Filter by path...</system:String>
+    <system:String x:Key="UI_ChangedFiles_Kind">Change</system:String>
+    <system:String x:Key="UI_ChangedFiles_OldSize">Old Size</system:String>
+    <system:String x:Key="UI_ChangedFiles_NewSize">New Size</system:String>
+    <system:String x:Key="UI_ChangedFiles_Archive">Archive</system:String>
+    <system:String x:Key="UI_ChangedFiles_Compare">Compare Selected</system:String>
+    <system:String x:Key="UI_ChangedFiles_CopyPaths">Copy Paths</system:String>
+    <system:String x:Key="UI_ChangedFiles_Reload">Reload</system:String>
+    <system:String x:Key="UI_ChangedFiles_LoadIntoPackages">Show in Packages</system:String>
     <system:String x:Key="UI_AssetsSharingTheSameNameAcross">Assets sharing the same name across different packages are grouped together in this view. Exports are not affected.</system:String>
     <system:String x:Key="UI_Athena">Athena</system:String>
     <system:String x:Key="UI_AthenaBattlePassLevel">Athena Battle Pass Level</system:String>

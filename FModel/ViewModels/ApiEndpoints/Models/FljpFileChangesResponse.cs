@@ -60,3 +60,45 @@ public class FljpBuild
     [J("changelist")] public string Changelist { get; set; }
     [J("readable")] public bool Readable { get; set; }
 }
+
+/// <summary>FLJP API の GET /api/v1/changes/list の 1 ページ分の応答</summary>
+public class FljpChangeListPage
+{
+    [J("summary")] public FljpChangeListSummary Summary { get; set; }
+    [J("totalPages")] public int TotalPages { get; set; }
+    [J("currentPage")] public int CurrentPage { get; set; }
+    [J("changes")] public List<FljpChangedFile> Changes { get; set; } = [];
+}
+
+public class FljpChangeListSummary
+{
+    [J("from")] public string From { get; set; }
+    [J("to")] public string To { get; set; }
+    [J("added")] public int Added { get; set; }
+    [J("removed")] public int Removed { get; set; }
+    [J("modified")] public int Modified { get; set; }
+    [J("truncated")] public bool Truncated { get; set; }
+}
+
+public class FljpChangedFile
+{
+    [J("path")] public string Path { get; set; }
+    /// <summary>added / removed / modified</summary>
+    [J("kind")] public string Kind { get; set; }
+    [J("oldSize")] public long? OldSize { get; set; }
+    [J("newSize")] public long? NewSize { get; set; }
+    [J("oldArchive")] public string OldArchive { get; set; }
+    [J("newArchive")] public string NewArchive { get; set; }
+
+    public string Archive => NewArchive ?? OldArchive;
+}
+
+/// <summary>changes/list の全ページをまとめた結果。取れなかったときは <see cref="Error"/> に理由が入る</summary>
+public class FljpChangeListResult
+{
+    public FljpChangeListSummary Summary { get; init; }
+    public List<FljpChangedFile> Changes { get; init; } = [];
+    public string Error { get; init; }
+
+    public bool IsSuccess => Summary != null;
+}

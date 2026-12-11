@@ -45,6 +45,15 @@ public class MenuCommand : ViewModelCommand<ApplicationViewModel>
             case "Directory_MappingInfo":
                 GameInfoWindow.Open(true);
                 break;
+            case "Directory_ChangedFiles":
+                if (!string.Equals(contextViewModel.CUE4Parse.Provider?.ProjectName, "FortniteGame", StringComparison.OrdinalIgnoreCase))
+                {
+                    FLogger.Append(ELog.Warning, () =>
+                        FLogger.Text("The changed files list is only available for Fortnite.", Constants.WHITE, true));
+                    break;
+                }
+                Helper.OpenWindow<ChangedFilesWindow>(() => new ChangedFilesWindow().Show());
+                break;
             case "Views_3dViewer":
                 SnooperViewModel.Instance.Load(null);
                 break;
