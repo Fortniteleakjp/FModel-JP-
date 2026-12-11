@@ -23,6 +23,7 @@ public class ApiEndpointViewModel
     public FModelApiEndpoint FModelApi { get; }
     public GitHubApiEndpoint GitHubApi { get; }
     public DynamicApiEndpoint DynamicApi { get; }
+    public CosmoApiEndpoint CosmoApi { get; }
 
     public ApiEndpointViewModel()
     {
@@ -34,6 +35,7 @@ public class ApiEndpointViewModel
         FModelApi = new FModelApiEndpoint(_client);
         GitHubApi = new GitHubApiEndpoint(_client);
         DynamicApi = new DynamicApiEndpoint(_client);
+        CosmoApi = new CosmoApiEndpoint(_client);
     }
 
     public async Task DownloadFileAsync(string fileLink, string installationPath)

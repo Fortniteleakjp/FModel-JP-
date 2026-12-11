@@ -1507,7 +1507,14 @@ public partial class CUE4ParseViewModel : ViewModel
     {
         Log.Information("User CTRL-CLICKED to extract '{FullPath}'", fullPath);
 
-        var entry = Provider[fullPath];
+        // A soft reference may point to a package that is not in the archives (moved, removed or not shipped)
+        if (!Provider.TryGetGameFile(fullPath, out var entry))
+        {
+            Log.Warning("Referenced package '{FullPath}' does not exist", fullPath);
+            FLogger.Append(ELog.Warning, () => FLogger.Text($"参照先のファイルが見つかりません: {fullPath}", Constants.WHITE, true));
+            return;
+        }
+
         TabControl.AddTab(entry);
         TabControl.SelectedTab.ScrollTrigger = objectName;
 
