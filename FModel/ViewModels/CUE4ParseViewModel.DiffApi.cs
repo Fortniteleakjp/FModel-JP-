@@ -37,7 +37,8 @@ public partial class CUE4ParseViewModel
         var extension = Path.GetExtension(apiPath).TrimStart('.');
 
         // まず FLJP API の changes/file で一つ前のビルドとの差分を取る。取れなかったときだけ従来の比較に回す
-        if (await TryShowFljpFileDiff(apiPath, extension, token).ConfigureAwait(false))
+        var (isShown, isNewFile) = await TryShowFljpFileDiff(apiPath, extension, token).ConfigureAwait(false);
+        if (isShown)
             return;
         if (!_apiDiffableExtensions.Contains(extension))
         {
@@ -63,7 +64,15 @@ public partial class CUE4ParseViewModel
             return;
         }
 
-        // a 404 means the asset did not exist yet, an empty left side then reads as "everything was added"
+        // a 404 is only worth showing as "everything was added" when FLJP API says the file is new. otherwise it only means
+        // that this build, which may be older than the previous one, has nothing to compare with
+        if (result.IsNotFound && !isNewFile)
+        {
+            FLogger.Append(ELog.Warning, () =>
+                FLogger.Text($"{Path.GetFileName(apiPath)} could not be compared, version {version.Id} of api.fortniteapi.com does not have it", Constants.WHITE, true));
+            return;
+        }
+
         var left = result.IsSuccess ? SplitIntoChunks(result.Json) : [];
 
         var localFile = TryGetFileByPathOrName(Provider.Files, assetPath);
@@ -99,9 +108,9 @@ public partial class CUE4ParseViewModel
     /// <summary>
     /// FLJP API の changes/file で、一つ前のビルドから <paramref name="apiPath"/> がどう変わったかを表示する。
     /// API は変わった箇所 (hunk) しか返さないので、その範囲だけを左右に並べる。
-    /// 比較できなかったときは false を返す（呼び出し元が従来の比較に回す）。
+    /// 表示できなかったときは IsShown が false（呼び出し元が従来の比較に回す）。新しく追加されたファイルなら IsNewFile が true。
     /// </summary>
-    private async Task<bool> TryShowFljpFileDiff(string apiPath, string extension, CancellationToken token)
+    private async Task<(bool IsShown, bool IsNewFile)> TryShowFljpFileDiff(string apiPath, string extension, CancellationToken token)
     {
         FljpFileChangesResult result;
         try
@@ -128,7 +137,7 @@ public partial class CUE4ParseViewModel
         {
             FLogger.Append(ELog.Warning, () =>
                 FLogger.Text($"FLJP API could not compare {fileName}, using api.fortniteapi.com instead ({result.Error})", Constants.WHITE, true));
-            return false;
+            return (false, false);
         }
 
         var changes = result.Changes;
@@ -142,10 +151,10 @@ public partial class CUE4ParseViewModel
                 // 行の差分が無いもの。サーバーの説明をログに出し、中身は従来の比較で見せる
                 FLogger.Append(ELog.Information, () =>
                     FLogger.Text($"FLJP API: {fileName} is {changes.Change} ({changes.Message})", Constants.WHITE, true));
-                return false;
+                return (false, changes.Change == "added");
             case "unchanged":
                 Application.Current.Dispatcher.Invoke(() => SetDiffTabContent(titleExtra, new SameDataMessage()));
-                return true;
+                return (true, false);
         }
 
         if (changes.Truncated)
@@ -164,7 +173,7 @@ public partial class CUE4ParseViewModel
             await viewer.Initialize();
             SetDiffTabContent(titleExtra, viewer);
         });
-        return true;
+        return (true, false);
     }
 
     /// <summary>
