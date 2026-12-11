@@ -238,7 +238,7 @@ public class RightClickMenuCommand : ViewModelCommand<ApplicationViewModel>
                         return;
                     }
 
-                    System.Windows.Application.Current.Dispatcher.Invoke(() => new WidgetDesignerWindow(document).Show());
+                    System.Windows.Application.Current.Dispatcher.Invoke(() => WidgetDesignerWindow.Open(document));
                     return;
                 }
 

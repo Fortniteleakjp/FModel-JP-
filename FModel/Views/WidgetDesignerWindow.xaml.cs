@@ -47,8 +47,8 @@ public partial class WidgetDesignerWindow : AdonisWindow
         ("1080 x 1920", new Size(1080, 1920)),
     ];
 
-    private readonly UmgDocument _document;
-    private readonly UmgElementFactory _factory = new();
+    private UmgDocument _document;
+    private UmgElementFactory _factory = new();
     private readonly Dictionary<UmgWidget, UmgTreeItem> _items = new();
     private readonly ObservableCollection<UmgTreeItem> _roots = [];
     private readonly UmgOverlayElement _overlay;
@@ -63,25 +63,58 @@ public partial class WidgetDesignerWindow : AdonisWindow
 
     public WidgetDesignerWindow(UmgDocument document)
     {
-        _document = document;
         InitializeComponent();
-
-        Title = $"{TryFindResource("UI_WidgetDesigner") as string ?? "Widget Designer"} - {document.Name}";
 
         _overlay = new UmgOverlayElement(this);
         Overlay.Children.Add(_overlay);
+        HierarchyTree.ItemsSource = _roots;
+
+        ShowDocument(document);
+        ContentRendered += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Fit);
+        DesignHost.LayoutUpdated += OnDesignLayoutUpdated;
+    }
+
+    /// <summary>Shows <paramref name="document"/> in the designer already open, a new one when none is. Call on the UI thread.</summary>
+    public static void Open(UmgDocument document)
+    {
+        var window = Application.Current.Windows.OfType<WidgetDesignerWindow>().FirstOrDefault(w => w.IsLoaded);
+        if (window == null)
+        {
+            new WidgetDesignerWindow(document).Show();
+            return;
+        }
+
+        window.ShowDocument(document);
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
+        window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, window.Fit);
+    }
+
+    /// <summary>Replaces whatever is shown with <paramref name="document"/>.</summary>
+    private void ShowDocument(UmgDocument document)
+    {
+        _document = document;
+        _factory = new UmgElementFactory();
+        _items.Clear();
+        _roots.Clear();
+        _selected = null;
+        _layoutSignature = 0;
+        FilterBox.Text = string.Empty;
+
+        Title = $"{TryFindResource("UI_WidgetDesigner") as string ?? "Widget Designer"} - {document.Name}";
 
         if (document.Root != null)
         {
             _roots.Add(CreateItem(document.Root, null));
             DesignHost.Child = _factory.Build(document.Root);
+            EmptyText.Visibility = Visibility.Collapsed;
         }
         else
         {
+            DesignHost.Child = null;
             EmptyText.Visibility = Visibility.Visible;
         }
 
-        HierarchyTree.ItemsSource = _roots;
         NoteText.Text = string.Join(" / ", document.Notes);
         SetupPresets();
 
@@ -94,8 +127,7 @@ public partial class WidgetDesignerWindow : AdonisWindow
         Status.Text = status.ToString();
 
         ShowDetails(null);
-        ContentRendered += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Fit);
-        DesignHost.LayoutUpdated += OnDesignLayoutUpdated;
+        _overlay.InvalidateVisual();
     }
 
     private int _layoutSignature;
@@ -172,7 +204,7 @@ public partial class WidgetDesignerWindow : AdonisWindow
                 return;
             }
 
-            Application.Current.Dispatcher.Invoke(() => new WidgetDesignerWindow(document).Show());
+            Application.Current.Dispatcher.Invoke(() => Open(document));
         });
     }
 
