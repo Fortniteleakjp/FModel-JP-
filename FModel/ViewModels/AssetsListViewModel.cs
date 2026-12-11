@@ -80,4 +80,20 @@ public class AssetsListViewModel
     }
 
     public void RefreshView() => _assetsView?.Refresh();
+
+    /// <summary>
+    /// フィルターが変わったときだけ差し替え、同じなら再評価だけする。null を渡すとフィルターを外す。
+    /// ビューをまだ作っていなければ覚えておくだけ（遅延生成のまま）。
+    /// </summary>
+    public void UpdateFilter(Predicate<object> filter)
+    {
+        if (_filter != filter)
+        {
+            SetFilter(filter);
+        }
+        else if (filter != null)
+        {
+            RefreshView();
+        }
+    }
 }

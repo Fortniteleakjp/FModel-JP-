@@ -83,6 +83,7 @@ public partial class SettingsView
 
         UserSettings.Save();
         ExportSessionViewModel.Instance.Options.ResetToUserDefaults();
+        _applicationView.RefreshAssetResolution();
     }
 
     private void OnClosing(object sender, CancelEventArgs e)

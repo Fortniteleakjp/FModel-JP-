@@ -1037,18 +1037,24 @@ public sealed class UserSettings : ViewModel
         set => SetProperty(ref _saveHdrTexturesAsHdr, value);
     }
 
-    private bool _featurePreviewNewAssetExplorer = true;
-    public bool FeaturePreviewNewAssetExplorer
+    private EExplorerPreviewMode _explorerPreviewMode = EExplorerPreviewMode.All;
+    public EExplorerPreviewMode ExplorerPreviewMode
     {
-        get => _featurePreviewNewAssetExplorer;
-        set => SetProperty(ref _featurePreviewNewAssetExplorer, value);
+        get => _explorerPreviewMode;
+        set => SetProperty(ref _explorerPreviewMode, value);
     }
 
-    private bool _previewTexturesAssetExplorer = true;
-    public bool PreviewTexturesAssetExplorer
+    // 旧設定 PreviewTexturesAssetExplorer（サムネイルの ON/OFF）からの引き継ぎ。
+    // 読み込み専用（getter が無いので保存はされない）。OFF にしていた人はサムネイルなしで始まるようにする。
+    // 新しい設定ファイルには ExplorerPreviewMode しか残らないので、一度保存すれば以降は使われない。
+    [JsonProperty("PreviewTexturesAssetExplorer")]
+    private bool LegacyPreviewTexturesAssetExplorer
     {
-        get => _previewTexturesAssetExplorer;
-        set => SetProperty(ref _previewTexturesAssetExplorer, value);
+        set
+        {
+            if (!value)
+                _explorerPreviewMode = EExplorerPreviewMode.None;
+        }
     }
 
     private EExplorerViewMode _explorerViewMode = EExplorerViewMode.Grid;

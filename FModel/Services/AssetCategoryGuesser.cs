@@ -21,8 +21,10 @@ public static class AssetCategoryGuesser
     private static readonly FrozenDictionary<string, EAssetCategory> _extensions = Build(StringComparer.OrdinalIgnoreCase,
         (EAssetCategory.Level, ["umap"]),
         (EAssetCategory.Texture, ["png", "jpg", "jpeg", "tga", "dds", "bmp", "psd", "exr", "hdr", "svg"]),
-        (EAssetCategory.Media, ["wem", "bnk", "wav", "ogg", "mp3", "flac", "awb", "acb", "bank", "xvag", "at9", "binka", "opus",
-            "bk2", "bik", "mp4", "m4v", "mov", "webm", "usm", "ufont", "ttf", "otf"]),
+        // メディアは検索で分けて絞り込めるよう、サウンド・動画・フォントの小分類で返す
+        (EAssetCategory.Audio, ["wem", "bnk", "wav", "ogg", "mp3", "flac", "awb", "acb", "bank", "xvag", "at9", "binka", "opus"]),
+        (EAssetCategory.Video, ["bk2", "bik", "mp4", "m4v", "mov", "webm", "usm"]),
+        (EAssetCategory.Font, ["ufont", "ttf", "otf"]),
         (EAssetCategory.Data, ["json", "ini", "locres", "locmeta", "csv", "txt", "xml", "uplugin", "uproject", "bin", "usmap",
             "res", "license", "tps", "po", "udn", "uefnproject", "archive"]),
         (EAssetCategory.Blueprints, ["verse"]));
@@ -52,8 +54,9 @@ public static class AssetCategoryGuesser
         (EAssetCategory.Blueprints, ["BP_", "B_", "WBP_", "W_", "ABP_", "BPI_", "BPC_", "BFL_", "GA_", "GE_", "GC_", "GCN_", "GCNL_",
             "Enum_", "ENUM_", "Struct_", "STRUCT_", "GAB_", "BGA_", "PBW_", "PBWA_", "Prj_", "Device_"]),
         (EAssetCategory.Data, ["DT_", "DA_", "CT_", "ST_", "Curve_", "CRV_", "PA_", "PHYS_", "PM_", "PhysMat_", "BT_", "BB_", "TD_", "DAv2_"]),
-        (EAssetCategory.Media, ["SW_", "SC_", "SFX_", "Sound_", "Snd_", "MS_", "MSS_", "Music_", "Mus_", "Play_", "Stop_", "VO_",
-            "Font_", "FNT_", "Movie_", "MP_", "Ambience_"]),
+        (EAssetCategory.Audio, ["SW_", "SC_", "SFX_", "Sound_", "Snd_", "MS_", "MSS_", "Music_", "Mus_", "Play_", "Stop_", "VO_", "Ambience_"]),
+        (EAssetCategory.Video, ["Movie_", "MP_"]),
+        (EAssetCategory.Font, ["Font_", "FNT_"]),
         (EAssetCategory.Particle, ["P_", "PS_", "NS_", "NE_", "NPS_", "FX_"]),
         (EAssetCategory.Level, ["LS_", "SEQ_", "Seq_", "FT_"]));
 
@@ -75,8 +78,10 @@ public static class AssetCategoryGuesser
         (EAssetCategory.Data, ["DataTables", "DataTable", "DataAssets", "Data", "Curves", "CurveTables", "StringTables", "Cosmetics",
             "Items", "PlaysetProps", "TextureData", "Texture_Data", "CosmeticVariantTokens", "NewDisplayAssets", "QuestDisplayData",
             "Playlists", "PPIDs"]),
-        (EAssetCategory.Media, ["Sounds", "Sound", "Audio", "Music", "SFX", "WwiseAudio", "Wwise", "Movies", "Movie", "Video", "Videos",
-            "Fonts", "Font", "VO", "Dialogue", "MetaSounds", "SongParts", "Songs", "Wavs", "Waves", "OneShots", "EngineAudio", "VehicleAudio"]),
+        (EAssetCategory.Audio, ["Sounds", "Sound", "Audio", "Music", "SFX", "WwiseAudio", "Wwise", "VO", "Dialogue", "MetaSounds",
+            "SongParts", "Songs", "Wavs", "Waves", "OneShots", "EngineAudio", "VehicleAudio"]),
+        (EAssetCategory.Video, ["Movies", "Movie", "Video", "Videos"]),
+        (EAssetCategory.Font, ["Fonts", "Font"]),
         (EAssetCategory.Particle, ["Particles", "Particle", "FX", "VFX", "Niagara", "Effects", "ParticleSystems"]),
         // World Partition stores every placed actor of a level as its own package there
         (EAssetCategory.Level, ["Maps", "Levels", "Sequences", "Cinematics", "Foliage", "__ExternalActors__", "__ExternalObjects__"]));
@@ -88,7 +93,10 @@ public static class AssetCategoryGuesser
     private static readonly FrozenDictionary<string, EAssetCategory>.AlternateLookup<ReadOnlySpan<char>> _folderLookup =
         _folders.GetAlternateLookup<ReadOnlySpan<char>>();
 
-    /// <summary>The guessed base category, or <see cref="Unknown"/>.</summary>
+    /// <summary>
+    /// The guessed base category, or <see cref="Unknown"/>. メディアだけは小分類 (Audio / Video / Font) で返すので、
+    /// 大分類が欲しいときは GetBaseCategory() を通すこと。
+    /// </summary>
     public static EAssetCategory Guess(string path)
     {
         var span = path.AsSpan();

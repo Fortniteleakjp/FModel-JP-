@@ -52,20 +52,17 @@
                 </Style.Triggers>
             </Style>
 
-            <!-- ノードのカード -->
+            <!-- ノードのカード。本家エクスプローラーのタイル (FileButton) に見た目を合わせる -->
             <Style x:Key="ReferenceNodeCard" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource {x:Static adonisUi:Brushes.Layer4BackgroundBrush}}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}" />
-                <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="4" />
-                <Setter Property="Effect" Value="{StaticResource ShadowEffect}" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1.5" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter Property="BorderBrush" Value="{DynamicResource {x:Static adonisUi:Brushes.Layer1InteractionBorderBrush}}" />
                     </Trigger>
                     <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
                         <Setter Property="BorderBrush" Value="{DynamicResource {x:Static adonisUi:Brushes.AccentBrush}}" />
-                        <Setter Property="BorderThickness" Value="2" />
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
@@ -252,7 +249,7 @@
                             </ItemsControl.ItemContainerStyle>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Width="250" Height="80" Style="{StaticResource ReferenceNodeCard}" Cursor="Hand"
+                                    <Border Width="250" Height="80" Style="{StaticResource ReferenceNodeCard}" Cursor="Hand" ToolTip="{Binding Path}"
                                             MouseLeftButtonDown="OnNodeMouseLeftButtonDown"
                                             MouseLeftButtonUp="OnNodeMouseLeftButtonUp"
                                             MouseMove="OnNodeMouseMove">
@@ -281,50 +278,49 @@
 
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="3" />
+                                                <ColumnDefinition Width="77" />
+                                                <ColumnDefinition Width="2" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
 
-                                            <!-- アセット種別の色帯 -->
-                                            <Border Grid.Column="0" Background="{Binding AccentBrush}" CornerRadius="3 0 0 3" />
+                                            <!-- サムネイル。画像が無いときは種別アイコンを大きく、あるときは右下に小さく出す -->
+                                            <Grid Grid.Column="0" Background="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}">
+                                                <Image Stretch="Uniform" Source="{Binding PreviewImage}" />
+                                                <Path Stretch="Uniform" Data="{Binding IconData}" Fill="{Binding AccentBrush}" IsHitTestVisible="False">
+                                                    <Path.Style>
+                                                        <Style TargetType="{x:Type Path}">
+                                                            <Setter Property="Width" Value="36" />
+                                                            <Setter Property="Height" Value="36" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding HasPreview}" Value="True">
+                                                                    <Setter Property="Width" Value="14" />
+                                                                    <Setter Property="Height" Value="14" />
+                                                                    <Setter Property="HorizontalAlignment" Value="Right" />
+                                                                    <Setter Property="VerticalAlignment" Value="Bottom" />
+                                                                    <Setter Property="Margin" Value="0 0 4 4" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Path.Style>
+                                                </Path>
+                                            </Grid>
 
-                                            <Grid Grid.Column="1" Margin="8 6">
+                                            <!-- アセット種別の色帯 -->
+                                            <Rectangle Grid.Column="1" Fill="{Binding AccentBrush}" />
+
+                                            <Grid Grid.Column="2" Margin="6 5">
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
                                                     <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
 
-                                                <Grid Grid.Row="0">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <Grid Grid.Column="0" Width="20" Height="20" Margin="0 0 8 0">
-                                                        <Image Stretch="Uniform" Source="{Binding PreviewImage}" />
-                                                        <Path Stretch="Uniform" Data="{Binding IconData}" Fill="{Binding AccentBrush}">
-                                                            <Path.Style>
-                                                                <Style TargetType="{x:Type Path}">
-                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding HasPreview}" Value="True">
-                                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </Path.Style>
-                                                        </Path>
-                                                    </Grid>
-
-                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"
-                                                               FontSize="13" FontWeight="DemiBold" TextTrimming="CharacterEllipsis"
-                                                               Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
-                                                </Grid>
-
-                                                <TextBlock Grid.Row="1" Text="{Binding TypeName}" Margin="0 4 0 0" Style="{StaticResource NodeSubText}" />
-                                                <TextBlock Grid.Row="2" Text="{Binding Path}" Margin="0 2 0 0" TextWrapping="Wrap"
+                                                <TextBlock Grid.Row="0" Text="{Binding Name}"
+                                                           FontSize="13" FontWeight="DemiBold" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
+                                                <TextBlock Grid.Row="1" Text="{Binding Path}" Margin="0 2 0 0" TextWrapping="Wrap"
                                                            Style="{StaticResource NodeSubText}" />
+                                                <TextBlock Grid.Row="2" Text="{Binding TypeName}" Style="{StaticResource NodeSubText}" />
                                             </Grid>
                                         </Grid>
                                     </Border>

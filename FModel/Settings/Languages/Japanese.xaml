@@ -209,6 +209,11 @@
     <system:String x:Key="UI_LeftSwitchOnAssetTab">アセットタブを左へ切り替え</system:String>
     <system:String x:Key="UI_LeftSwitchOnDirectoryTab">ディレクトリタブを左へ切り替え</system:String>
     <system:String x:Key="UI_Length">長さ</system:String>
+    <system:String x:Key="UI_NoThumbnails">サムネイルなし</system:String>
+    <system:String x:Key="UI_MeshThumbnailsOnHover">メッシュはホバー時にサムネイル表示</system:String>
+    <system:String x:Key="UI_AllThumbnails">すべてサムネイル表示</system:String>
+    <system:String x:Key="UI_FilePropertiesShortcut">ファイルのプロパティ ({0})</system:String>
+    <system:String x:Key="UI_AssetsExplorerShortcut">アセットエクスプローラー ({0})</system:String>
     <system:String x:Key="UI_ListView">リスト表示</system:String>
     <system:String x:Key="UI_Load">読み込む</system:String>
     <system:String x:Key="UI_LoadingMode">読み込み方式</system:String>
@@ -306,6 +311,7 @@
     <system:String x:Key="UI_Preview">プレビュー</system:String>
     <system:String x:Key="UI_PreviewAnimations">アニメーションをプレビュー</system:String>
     <system:String x:Key="UI_PreviewMaterials">マテリアルをプレビュー</system:String>
+    <system:String x:Key="UI_Section3DViewer">3D ビューア</system:String>
     <system:String x:Key="UI_PreviewMaxTextureSize">プレビューの最大テクスチャサイズ</system:String>
     <system:String x:Key="UI_PreviewNewExplorerSystem">新しいエクスプローラーを試す</system:String>
     <system:String x:Key="UI_PreviewSkeletalMeshes">スケルタルメッシュをプレビュー</system:String>
@@ -372,6 +378,12 @@
     <system:String x:Key="UI_AssetTypeFilter">アセットの種類で絞り込み</system:String>
     <system:String x:Key="UI_AssetTypeFilterNote">ファイル名・フォルダ名から推定します（アセットは読み込みません）。一部のファイルは別の種類に分類されることがあります。</system:String>
     <system:String x:Key="UI_AssetTypeFilterClear">種類の選択を解除</system:String>
+    <system:String x:Key="UI_AssetKind_Level">レベル</system:String>
+    <system:String x:Key="UI_AssetKind_Video">動画</system:String>
+    <system:String x:Key="UI_AssetKind_Font">フォント</system:String>
+    <system:String x:Key="UI_AssetKind_Particle">パーティクル</system:String>
+    <system:String x:Key="UI_AssetKind_Data">データ</system:String>
+    <system:String x:Key="UI_AssetKind_Other">その他</system:String>
     <system:String x:Key="UI_ExcludeWatermark">除外する文字 (スペース区切りで複数指定)...</system:String>
     <system:String x:Key="UI_ExcludeTooltip">パスにこの文字を含むファイルを検索結果から除外します。スペースまたはカンマで区切ると複数指定でき、どれか1つでも含むファイルが除外されます。正規表現モードでも通常の文字として扱います。</system:String>
     <system:String x:Key="UI_SortFileSizes">ファイルサイズで並べ替え</system:String>
