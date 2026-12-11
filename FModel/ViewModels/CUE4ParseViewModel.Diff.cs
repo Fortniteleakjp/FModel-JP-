@@ -215,7 +215,7 @@ public partial class CUE4ParseViewModel
         }
     }
 
-    private static string ExtractTextForDiff(AbstractVfsFileProvider provider, GameFile entry)
+    internal static string ExtractTextForDiff(AbstractVfsFileProvider provider, GameFile entry)
     {
         var ext = entry.Extension.ToLowerInvariant();
         try

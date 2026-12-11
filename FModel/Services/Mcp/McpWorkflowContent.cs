@@ -31,7 +31,8 @@ public static class McpWorkflowContent
         Poll at least one second apart. Check job_results, not just counts. Read manifest.json for output files.
         Select UEFormat or ActorX for animations. Worlds require USD and can be large; sublevels are opt-in.
         To compare with another build, fmodel_list_saved_games then fmodel_open_saved_game, and fmodel_compare_sessions
-        (metadata only; hash files with asset_info when byte equality matters). Close extra sessions when done.
+        (metadata only; hash files with asset_info when byte equality matters), then fmodel_diff_asset for what changed
+        inside an asset. Close extra sessions when done.
         For "what's new in this update", fmodel_list_backups then fmodel_diff_report against a backup of the previous
         version (summary by category/folder, filter change=added; writeReport=true writes a Markdown report). Render item
         icons of new cosmetics with fmodel_render_icon (inline image) or fmodel_render_icons (PNG files, up to 100).

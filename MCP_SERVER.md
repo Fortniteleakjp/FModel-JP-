@@ -4,7 +4,7 @@ FModel JP に、AI アシスタント（Claude Desktop / Claude Code / Codex な
 
 - 参考実装: [plu1337/fmodel-mcp](https://github.com/plu1337/fmodel-mcp)（GPL-3.0。FModel と同じライセンス）
 - ソース: [`FModel/Services/Mcp/`](FModel/Services/Mcp/)（12 ファイル）+ [`FModel/Program.cs`](FModel/Program.cs)
-- ツール 43 個（参考実装の 34 個 + FModel JP 独自 9 個）、リソース 5 個、プロンプト 5 個
+- ツール 44 個（参考実装の 34 個 + FModel JP 独自 10 個）、リソース 5 個、プロンプト 5 個
 
 ---
 
@@ -193,7 +193,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | [`Services/Mcp/McpRelayInstaller.cs`](FModel/Services/Mcp/McpRelayInstaller.cs) | 埋め込んだ自己完結型中継を内容のハッシュ別に配置。実行中の中継を上書きしない |
 | [`Services/Mcp/McpRelay.cs`](FModel/Services/Mcp/McpRelay.cs) | stdio ⇄ 名前付きパイプの中継、`--launch` 時の FModel 起動 |
 | [`Services/Mcp/McpHost.cs`](FModel/Services/Mcp/McpHost.cs) | パイプの待ち受け、SDK サーバーの生成、ツール等の登録 |
-| [`Services/Mcp/FModelMcpTools.cs`](FModel/Services/Mcp/FModelMcpTools.cs) | **プロトコル境界**。43 ツールの宣言（名前・説明・注釈）、`Run()` による JSON 化とエラー分類 |
+| [`Services/Mcp/FModelMcpTools.cs`](FModel/Services/Mcp/FModelMcpTools.cs) | **プロトコル境界**。44 ツールの宣言（名前・説明・注釈）、`Run()` による JSON 化とエラー分類 |
 | [`Services/Mcp/McpWorkflowContent.cs`](FModel/Services/Mcp/McpWorkflowContent.cs) | AI 向けガイド（instructions）、リソース 5 個、プロンプト 5 個 |
 | [`Services/Mcp/FModelMcpService.cs`](FModel/Services/Mcp/FModelMcpService.cs) | 中核：セッション管理、アーカイブ、鍵、マッピング、共通補助（パス解決・ページング・エラー整形） |
 | [`Services/Mcp/FModelMcpService.SavedGames.cs`](FModel/Services/Mcp/FModelMcpService.SavedGames.cs) | FModel に保存済みのゲームの一覧と、それを追加セッションとして開く処理 |
@@ -275,6 +275,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | `load_localization` / `search_localization` | [`LoadLocalization`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L226) / [`SearchLocalization`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L240) | 言語の切り替え（追加セッションのみ）と文字列検索 |
 | `preview_texture` | [`PreviewTexture`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L246) | テクスチャを PNG 画像として返す |
 | `compare_sessions` | [`CompareSessions`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L284) | 2 セッションの追加/削除/メタデータ変更 |
+| `diff_asset` 🆕 | [`DiffAsset`](FModel/Services/Mcp/FModelMcpService.AssetDiff.cs) | 2 セッションにある同じアセットの中身の差分。画面の差分表示と同じテキストを比べ、変わった行だけを統合形式で返す |
 
 ### エクスポートジョブ
 

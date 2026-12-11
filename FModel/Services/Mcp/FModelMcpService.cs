@@ -69,7 +69,7 @@ public sealed partial class FModelMcpService
             "extra saved FModel games for comparison (open_saved_game / open_game)",
             "browse/search", "package exports/properties/imports/names", "package references (hard/soft dependencies, referencers)", "Blueprint member usages (find_member_usages)", "sound usages (find_audio_usages)", "asset registry", "localization",
             "text/binary reads", "texture preview", "Blueprint pseudocode", "Verse source recovery",
-            "raw/JSON/texture/audio/mesh/animation/material/world export jobs", "session comparison",
+            "raw/JSON/texture/audio/mesh/animation/material/world export jobs", "session comparison", "asset content diff between sessions (diff_asset)",
             "update diff report against an FModel backup (list_backups / diff_report, Markdown report)",
             "item icon rendering like FModel's tabs (render_icon / render_icons)",
             "FModel window integration (open an asset in a tab or viewer, read what the user is looking at)"

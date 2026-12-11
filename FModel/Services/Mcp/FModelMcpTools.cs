@@ -257,6 +257,11 @@ public sealed class FModelMcpTools(FModelMcpService service)
     public Task<CallToolResult> Compare(string leftSessionId, string rightSessionId, CancellationToken cancellationToken, string prefix = "", int offset = 0, int limit = 100) =>
         Run("fmodel_compare_sessions", () => service.CompareSessions(leftSessionId, rightSessionId, prefix, offset, limit, cancellationToken));
 
+    [McpServerTool(Name = "fmodel_diff_asset", ReadOnly = true, OpenWorld = false),
+     Description("FModel JP: compare the CONTENT of one asset between two open sessions (left=before, right=after), using the same text as FModel's diff view: package JSON, config, locres, Verse and other text formats. Returns change=identical|modified|added|removed and the changed places in unified diff format (@@ -leftLine +rightLine @@, '-' before, '+' after), paginated by line. leftPath: only when the asset moved or to compare two different assets. objectName compares a single export. context: unchanged lines kept around each change (0..20). Find candidates with fmodel_compare_sessions.")]
+    public Task<CallToolResult> DiffAsset(string leftSessionId, string path, CancellationToken cancellationToken, string rightSessionId = Live, string leftPath = "", string objectName = "", int context = 3, int offset = 0, int limit = 200) =>
+        Run("fmodel_diff_asset", () => service.DiffAsset(leftSessionId, rightSessionId, path, leftPath, objectName, context, offset, limit, cancellationToken));
+
     [McpServerTool(Name = "fmodel_list_backups", ReadOnly = true, OpenWorld = false),
      Description("FModel JP: list the FModel backup files (.fbkp, a snapshot of a game version's file list) available for fmodel_diff_report, newest first.")]
     public Task<CallToolResult> ListBackups() => Run("fmodel_list_backups", service.ListBackups);
