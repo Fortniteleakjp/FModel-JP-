@@ -4,7 +4,7 @@ FModel JP に、AI アシスタント（Claude Desktop / Claude Code / Codex な
 
 - 参考実装: [plu1337/fmodel-mcp](https://github.com/plu1337/fmodel-mcp)（GPL-3.0。FModel と同じライセンス）
 - ソース: [`FModel/Services/Mcp/`](FModel/Services/Mcp/)（12 ファイル）+ [`FModel/Program.cs`](FModel/Program.cs)
-- ツール 37 個（参考実装の 34 個 + FModel JP 独自 3 個）、リソース 5 個、プロンプト 5 個
+- ツール 41 個（参考実装の 34 個 + FModel JP 独自 7 個）、リソース 5 個、プロンプト 5 個
 
 ---
 
@@ -199,6 +199,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | [`Services/Mcp/FModelMcpService.SavedGames.cs`](FModel/Services/Mcp/FModelMcpService.SavedGames.cs) | FModel に保存済みのゲームの一覧と、それを追加セッションとして開く処理 |
 | [`Services/Mcp/FModelMcpService.Inspection.cs`](FModel/Services/Mcp/FModelMcpService.Inspection.cs) | 閲覧・検索・パッケージ解析・プロパティ・参照・レジストリ・ローカライズ・テクスチャ・比較・統計 |
 | [`Services/Mcp/FModelMcpService.Code.cs`](FModel/Services/Mcp/FModelMcpService.Code.cs) | Blueprint 擬似コード、Verse 復元 |
+| [`Services/Mcp/FModelMcpService.Lookups.cs`](FModel/Services/Mcp/FModelMcpService.Lookups.cs) | ゲーム全体を調べる検索。30 秒で終わらなければ `status=running` を返して裏で続け、同じ引数の再呼び出しで結果を返す |
 | [`Services/Mcp/FModelMcpService.Exports.cs`](FModel/Services/Mcp/FModelMcpService.Exports.cs) | バックグラウンドのエクスポートジョブ |
 | [`Services/Mcp/FModelMcpService.Desktop.cs`](FModel/Services/Mcp/FModelMcpService.Desktop.cs) | FModel の画面との連携（JP 独自） |
 | [`Services/Mcp/FModelMcpService.Reports.cs`](FModel/Services/Mcp/FModelMcpService.Reports.cs) | バックアップとの差分レポート、アイテムアイコンの生成（JP 独自） |
@@ -260,7 +261,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | --- | --- | --- |
 | `inspect_package` | [`Package`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L130) | `summary / exports / imports / names` |
 | `get_properties` | [`Properties`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L159) | export 1 つを FModel と同じ JSON に。JSON Pointer で掘れる |
-| `find_references` | [`References`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L172) | `dependencies`（インポート）/ `referencers`（IoStore のみ） |
+| `find_references` | [`References`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L172) | `dependencies`（インポート）/ `soft_dependencies`（ソフト参照）/ `referencers`（参照元。pak・ルーズファイルは全パッケージのインポートから索引を作る） |
 | `inspect_data_file` | [`InspectDataFile`](FModel/Services/Mcp/FModelMcpService.Inspection.cs#L309) | locres / locmeta / binaryConfig |
 | `decompile_blueprint` | [`DecompileBlueprint`](FModel/Services/Mcp/FModelMcpService.Code.cs#L16) | BP の擬似 C++ |
 | `recover_verse` 🆕 | [`RecoverVerse`](FModel/Services/Mcp/FModelMcpService.Code.cs#L57) | クック済み Verse からソースを復元（JP 独自） |
@@ -510,7 +511,7 @@ CUE4Parse（サブモジュール）は変更していません。
 - live の AES 鍵・マッピング・言語は FModel の画面で変更します（MCP からは変えません）。
 - 追加で開けるのは FModel に保存済みのゲームフォルダだけです。新しいゲームはまず FModel のディレクトリ選択で追加してください。
 - Fortnite [LIVE] / Valorant [LIVE] のような配信プロバイダは live としては使えますが、追加セッションとしては開けません。
-- `referencers` は IoStore のコンテナヘッダのインポート情報だけで、ソフト参照の完全なグラフではありません。
+- `referencers` は IoStore のコンテナヘッダか、pak のパッケージのインポート情報だけを使います。ソフト参照の参照元は出ません。
 - MCP からアーカイブの書き換え・pak 化はできません（FModel JP の JSON 編集/pak 作成機能は画面から使ってください）。
 - 今後の候補：書き出しの進捗通知（MCP の progress notification）、Wwise/FMOD バンクの音声、JSON 編集 → .uasset 書き戻しの MCP 化（要・慎重な設計）。
 

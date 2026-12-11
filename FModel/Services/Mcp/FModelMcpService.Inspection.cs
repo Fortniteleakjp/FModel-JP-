@@ -170,13 +170,23 @@ public sealed partial class FModelMcpService
         };
     }, ct);
 
-    public Task<object> References(string id, string path, string direction, int offset, int limit, CancellationToken ct) => InSession(id, s =>
+    public async Task<object> References(string id, string path, string direction, int offset, int limit, CancellationToken ct)
+    {
+        ValidatePage(offset, limit);
+        if (direction.Equals("referencers", StringComparison.OrdinalIgnoreCase) &&
+            (GameFile) await InSession(id, s => File(s, path), ct) is { IsUePackage: true } and not FIoStoreEntry and var legacy)
+            return await LegacyReferencers(Session(id), legacy, offset, limit, ct);
+
+        return await InSession(id, s => References(s, path, direction, offset, limit, ct), ct);
+    }
+
+    private static object References(McpSession s, string path, string direction, int offset, int limit, CancellationToken ct)
     {
         var f = File(s, path);
         if (direction.Equals("referencers", StringComparison.OrdinalIgnoreCase))
         {
             if (f is not FIoStoreEntry)
-                throw new NotSupportedException("Referencers are available for IoStore packages only. PAK/loose packages expose outgoing imports with direction=dependencies.");
+                throw new NotSupportedException("Referencers are available for Unreal packages only.");
             return new
             {
                 source = "IoStore container import metadata", completeSoftReferenceGraph = false,
@@ -184,8 +194,17 @@ public sealed partial class FModelMcpService
             };
         }
 
+        if (direction.Equals("soft_dependencies", StringComparison.OrdinalIgnoreCase))
+        {
+            return new
+            {
+                source = "soft object paths in the serialized exports", completeSoftReferenceGraph = false,
+                data = Paginate(PackageReferenceGraph.Get(s.Provider).GetSoftDependencies(LoadPackage(s, f)).OrderBy(r => r.Path).Select(Info).ToArray(), offset, limit)
+            };
+        }
+
         if (!direction.Equals("dependencies", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("direction must be dependencies or referencers.");
+            throw new ArgumentException("direction must be dependencies, soft_dependencies or referencers.");
 
         var package = LoadPackage(s, path);
         var references = Enumerable.Range(0, package.ImportMapLength).Select(i =>
@@ -194,7 +213,7 @@ public sealed partial class FModelMcpService
             return package.ResolvePackageIndex(new FPackageIndex(package, -i - 1))?.GetPathName();
         }).Where(p => p is not null).Distinct().Order().ToArray();
         return new { source = "package imports", completeSoftReferenceGraph = false, data = Paginate(references, offset, limit) };
-    }, ct);
+    }
 
     public Task<object> LoadRegistry(string id, string path, CancellationToken ct) => InSession(id, s =>
     {

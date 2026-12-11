@@ -204,7 +204,7 @@ public sealed class FModelMcpTools(FModelMcpService service)
         Run("fmodel_get_properties", () => service.Properties(sessionId, path, objectName, exportIndex, pointer, offset, limit, cancellationToken));
 
     [McpServerTool(Name = "fmodel_find_references", ReadOnly = true, OpenWorld = false),
-     Description("direction=dependencies lists resolved outgoing package imports. direction=referencers finds other IoStore packages importing this package, using container metadata (not available for PAK/loose files). Neither is a complete soft-reference graph.")]
+     Description("direction=dependencies lists resolved outgoing package imports; soft_dependencies lists packages named by soft object paths in its exports; referencers finds packages importing this one (hard references only). For PAK/loose packages the first referencers call reads every package's imports: while it returns status=running, call it again with the same arguments.")]
     public Task<CallToolResult> References(string path, CancellationToken cancellationToken, string sessionId = Live, string direction = "dependencies", int offset = 0, int limit = 100) =>
         Run("fmodel_find_references", () => service.References(sessionId, path, direction, offset, limit, cancellationToken));
 

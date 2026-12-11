@@ -67,7 +67,7 @@ public sealed partial class FModelMcpService
         {
             "the game currently loaded in FModel (sessionId=live, keys/mappings shared with the app)",
             "extra saved FModel games for comparison (open_saved_game / open_game)",
-            "browse/search", "package exports/properties/imports/names", "IoStore referencers", "asset registry", "localization",
+            "browse/search", "package exports/properties/imports/names", "package references (hard/soft dependencies, referencers)", "asset registry", "localization",
             "text/binary reads", "texture preview", "Blueprint pseudocode", "Verse source recovery",
             "raw/JSON/texture/audio/mesh/animation/material/world export jobs", "session comparison",
             "update diff report against an FModel backup (list_backups / diff_report, Markdown report)",
@@ -80,7 +80,7 @@ public sealed partial class FModelMcpService
             "The live session's AES keys, mappings and culture are managed by FModel's own UI",
             "No repacking or editing game archives through MCP",
             "Cooked assets do not recover original source code",
-            "IoStore referencers use container import metadata; they are not a complete soft-reference graph"
+            "Referencers use container/package import metadata; they do not include soft references"
         }
     };
 
@@ -217,6 +217,8 @@ public sealed partial class FModelMcpService
                 throw new InvalidOperationException("Session has an active export job. Cancel it and wait for terminal status before closing.");
             session.Closed = true;
         }
+
+        CancelLookups(session.Id);
 
         // 閉じ始めたら、呼び出し元が切断しても破棄までやり切る
         await session.Gate.WaitAsync(CancellationToken.None);
