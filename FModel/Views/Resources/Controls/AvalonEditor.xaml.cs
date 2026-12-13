@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Input;
@@ -47,6 +48,7 @@ public partial class AvalonEditor
         MyAvalonEditor.TextArea.TextView.ElementGenerators.Add(new HexColorElementGenerator());
 
         ApplicationService.ApplicationView.CUE4Parse.TabControl.OnTabRemove += OnTabClose;
+        DataContextChanged += OnDataContextChanged;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -121,6 +123,7 @@ public partial class AvalonEditor
 
     private void OnTextChanged(object sender, EventArgs e)
     {
+        UpdateSearchMatches();
         if (sender is not TextEditor avalonEditor || DataContext is not TabItem tabItem ||
             avalonEditor.Document == null || string.IsNullOrEmpty(avalonEditor.Document.Text))
             return;
@@ -194,6 +197,68 @@ public partial class AvalonEditor
                 MyAvalonEditor.TextArea.Caret.BringCaretToView();
                 break;
             } while (MyAvalonEditor != oldEditor);
+        }
+
+        UpdateSearchMatches();
+    }
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is TabItem oldTab)
+            oldTab.PropertyChanged -= OnTabPropertyChanged;
+        if (e.NewValue is TabItem newTab)
+            newTab.PropertyChanged += OnTabPropertyChanged;
+        UpdateSearchMatches();
+    }
+
+    // 検索する文字列やオプションが変わったら、ヒット数を数え直す
+    private void OnTabPropertyChanged(object sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TabItem.TextToFind) or nameof(TabItem.CaseSensitive) or nameof(TabItem.WholeWord)
+            or nameof(TabItem.UseRegEx) or nameof(TabItem.HasSearchOpen))
+            Dispatcher.InvokeAsync(UpdateSearchMatches);
+    }
+
+    // 検索バーに「選択中の番号 / ヒット数」を表示する（選択中のヒットが無いときはヒット数だけ）
+    private void UpdateSearchMatches()
+    {
+        if (DataContext is not TabItem { HasSearchOpen: true } viewModel || string.IsNullOrEmpty(viewModel.TextToFind) ||
+            MyAvalonEditor.Document == null)
+        {
+            SearchMatches.Text = string.Empty;
+            return;
+        }
+
+        try
+        {
+            // 入力中の正規表現で固まらないよう、時間を区切って数える
+            var r = GetRegEx(true);
+            var matches = new Regex(r.ToString(), r.Options, TimeSpan.FromSeconds(1)).Matches(MyAvalonEditor.Text);
+            if (matches.Count == 0)
+            {
+                SearchMatches.Text = TryFindResource("UI_SearchNoResults") as string ?? "No results";
+                return;
+            }
+
+            var current = 0;
+            for (var i = 0; i < matches.Count; i++)
+            {
+                if (matches[i].Index != MyAvalonEditor.SelectionStart || matches[i].Length != MyAvalonEditor.SelectionLength) continue;
+                current = i + 1;
+                break;
+            }
+
+            SearchMatches.Text = current > 0
+                ? $"{current} / {matches.Count}"
+                : string.Format(TryFindResource("UI_SearchMatchCount") as string ?? "{0} results", matches.Count);
+        }
+        catch (ArgumentException)
+        {
+            SearchMatches.Text = TryFindResource("UI_SearchInvalidRegex") as string ?? "Invalid regex";
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            SearchMatches.Text = string.Empty;
         }
     }
 

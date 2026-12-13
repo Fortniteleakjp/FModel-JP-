@@ -411,6 +411,9 @@
     <system:String x:Key="UI_Search">Search</system:String>
     <system:String x:Key="UI_SearchByName">Search by name...</system:String>
     <system:String x:Key="UI_SearchUp">Search Up</system:String>
+    <system:String x:Key="UI_SearchMatchCount">{0} results</system:String>
+    <system:String x:Key="UI_SearchNoResults">No results</system:String>
+    <system:String x:Key="UI_SearchInvalidRegex">Invalid regex</system:String>
     <system:String x:Key="UI_Search_2">Search:</system:String>
     <system:String x:Key="UI_SelectFileForComparison">Select file for comparison</system:String>
     <system:String x:Key="UI_Selector">Selector</system:String>

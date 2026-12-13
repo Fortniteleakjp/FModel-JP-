@@ -411,6 +411,9 @@
     <system:String x:Key="UI_Search">検索</system:String>
     <system:String x:Key="UI_SearchByName">名前で検索...</system:String>
     <system:String x:Key="UI_SearchUp">上へ検索</system:String>
+    <system:String x:Key="UI_SearchMatchCount">{0} 件</system:String>
+    <system:String x:Key="UI_SearchNoResults">結果なし</system:String>
+    <system:String x:Key="UI_SearchInvalidRegex">正規表現が正しくありません</system:String>
     <system:String x:Key="UI_Search_2">検索:</system:String>
     <system:String x:Key="UI_SelectFileForComparison">比較するファイルを選択</system:String>
     <system:String x:Key="UI_Selector">セレクター</system:String>
