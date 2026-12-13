@@ -45,6 +45,27 @@
           }
         },
         {
+          "type": "Added",
+          "text": {
+            "en": "Audio player: WEM (Wwise PCM, IMA ADPCM and Opus), Ogg Opus (.opus) and MS ADPCM / IMA ADPCM WAV files are decoded inside FModel, so they play without vgmstream. Wwise Vorbis and other formats still use vgmstream.",
+            "ja": "オーディオプレイヤー: WEM（Wwise の PCM・IMA ADPCM・Opus）、Ogg Opus（.opus）、MS ADPCM / IMA ADPCM の WAV を FModel の中でデコードするようにしました。vgmstream が無くても再生できます。Wwise Vorbis などは、これまでどおり vgmstream を使います。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "MCP: fmodel_write_edited_asset writes a package back to .uasset with values changed by JSON pointer, like the JSON editing in FModel. The written package is read back to verify the values, and the files go to a new folder under Output/MCP; game files are not modified.",
+            "ja": "MCP: fmodel_write_edited_asset を追加しました。画面の「JSON を編集して .uasset に書き戻す」と同じ処理で、JSON ポインターで指定した値を変えたパッケージを書き出し、読み直して値を検証します。出力は Output/MCP の新しいフォルダーで、ゲームのファイルは変更しません。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "MCP: fmodel_job_status can wait for an export with waitSeconds (1-60) and sends MCP progress notifications (assets done / total and the current asset) while waiting.",
+            "ja": "MCP: fmodel_job_status に waitSeconds（1〜60 秒）を追加しました。書き出しが終わるまで待ち、その間は MCP の進捗通知（済んだ件数／全件数と書き出し中のアセット）を送ります。"
+          }
+        },
+        {
           "type": "Changed",
           "text": {
             "en": "MCP: find_references can list soft dependencies (direction=soft_dependencies) and finds referencers in games using paks or loose files too. Long searches go on in the background and return their progress after 30 seconds; call again with the same arguments for the result.",
@@ -77,6 +98,20 @@
           "text": {
             "en": "From upstream FModel: encrypted IoStore chunk IDs, bulk data inlined in packages, FastGeo (UFastGeoContainer) of UE5.8 and later and older asset registry formats can be read, material functions, material parameter collections and physical materials get their own icons and colors in the asset explorer, and the 3D viewer picks the textures nearest to a material first.",
             "ja": "本家の変更: IoStore の暗号化されたチャンク ID とパッケージに埋め込まれたバルクデータ、UE5.8 以降の FastGeo（UFastGeoContainer）、古い形式のアセットレジストリを読めるようにしました。アセットエクスプローラーでは、マテリアル関数・マテリアルパラメーターコレクション・物理マテリアルに専用のアイコンと色が付きます。3D ビューアは、マテリアルのテクスチャを、そのマテリアルに近いものから選びます。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "Unreal Engine 6 (ue6-main): packages with Verse cells read the right number of exports and export bundle entries, encrypted TOC sections are decrypted before the directory index is read, inline bulk data and RigLogic DNA assets follow the engine's rules, the latest FortniteMain versions and the PrecompiledShaderCache chunk type were added, and UE6 games are detected from their executable.",
+            "ja": "Unreal Engine 6（ue6-main）への対応を見直しました。Verse のセルを持つパッケージの export とバンドルの数を正しく読み、暗号化された TOC はディレクトリの索引より先に復号します。インラインのバルクデータと RigLogic の DNA アセットはエンジンと同じ判定にし、FortniteMain の新しいバージョンと PrecompiledShaderCache のチャンクを追加しました。UE6 のゲームを実行ファイルから判定できるようにしました。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
+            "en": "From upstream FModel: the main window reopens where it was closed, PUBG: New State, Cinder City, Silver Palace 0.14 and ABM updates, XboxOneZlib compression, FTransform3d, fewer allocations in UEModel export and emissive only exported with a texture.",
+            "ja": "本家の変更: メインウインドウを閉じたときの位置と大きさで開くようにしました。PUBG: New State、Cinder City、Silver Palace 0.14、ABM への対応と更新、XboxOneZlib 圧縮、FTransform3d に対応しました。UEModel の書き出しのメモリ使用を減らし、エミッシブはテクスチャがあるときだけ書き出します。"
           }
         },
         {
