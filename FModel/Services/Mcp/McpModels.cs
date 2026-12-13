@@ -30,6 +30,15 @@ public sealed class OpenGameOptions
     public bool ReadNaniteData { get; set; } = true;
 }
 
+/// <summary>fmodel_write_edited_asset の 1 件分の変更。pointer の値を value に置き換える。</summary>
+public sealed class McpJsonEdit
+{
+    [Description("RFC6901 pointer into the package's export array as fmodel_get_properties shows it, starting with the zero-based export index, e.g. /0/Properties/MaxHealth or /2/Properties/Tags/1.")]
+    public string Pointer { get; set; }
+    [Description("New JSON value, in the same shape FModel shows (numbers, strings, objects for structs and references).")]
+    public System.Text.Json.JsonElement Value { get; set; }
+}
+
 /// <summary>fmodel_start_export の引数。省略した書き出し設定は FModel の設定画面の値を使う。</summary>
 public sealed class ExportRequest
 {

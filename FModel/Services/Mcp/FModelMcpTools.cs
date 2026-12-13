@@ -304,6 +304,11 @@ public sealed class FModelMcpTools(FModelMcpService service)
 
     #endregion
 
+    [McpServerTool(Name = "fmodel_write_edited_asset", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false),
+     Description("FModel JP: write an Unreal package back to .uasset/.uexp (and payloads) with edited property values, like FModel's JSON editing. edits replace existing values: pointer starts with the zero-based export index into the export array FModel shows for the package (inspect with fmodel_get_properties first), value is the new JSON value in the same shape. The package is rewritten with only those values changed, then read back to verify. Files go to a new folder under FModel's Output/MCP mirroring the game path; game files are never modified. Check success, verified and verificationMismatches.")]
+    public Task<CallToolResult> WriteEditedAsset(string path, McpJsonEdit[] edits, CancellationToken cancellationToken, string sessionId = Live) =>
+        Run("fmodel_write_edited_asset", () => service.WriteEditedAsset(sessionId, path, edits, cancellationToken));
+
     #region export jobs
 
     [McpServerTool(Name = "fmodel_start_export", Destructive = false, OpenWorld = false),

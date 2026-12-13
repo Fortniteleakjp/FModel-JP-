@@ -4,7 +4,7 @@ FModel JP に、AI アシスタント（Claude Desktop / Claude Code / Codex な
 
 - 参考実装: [plu1337/fmodel-mcp](https://github.com/plu1337/fmodel-mcp)（GPL-3.0。FModel と同じライセンス）
 - ソース: [`FModel/Services/Mcp/`](FModel/Services/Mcp/)（12 ファイル）+ [`FModel/Program.cs`](FModel/Program.cs)
-- ツール 48 個（参考実装の 34 個 + FModel JP 独自 14 個）、リソース 5 個、プロンプト 5 個
+- ツール 49 個（参考実装の 34 個 + FModel JP 独自 15 個）、リソース 5 個、プロンプト 5 個
 
 ---
 
@@ -288,6 +288,7 @@ WinExe（GUI サブシステム）でも、親プロセスがパイプを渡し�
 | `start_export` | [`StartExport`](FModel/Services/Mcp/FModelMcpService.Exports.cs#L31) | raw / properties / audio / converted を裏で実行 |
 | `list_jobs` / `job_status` / `job_results` / `cancel_job` | [`ListJobs`](FModel/Services/Mcp/FModelMcpService.Exports.cs#L65) ほか | 状態確認・結果・キャンセル |
 | `read_output` | [`ReadOutput`](FModel/Services/Mcp/FModelMcpService.Exports.cs#L93) | ジョブの出力（manifest.json など）を分割して読む |
+| `write_edited_asset` 🆕 | [`WriteEditedAsset`](FModel/Services/Mcp/FModelMcpService.AssetEditing.cs) | 画面の「JSON を編集して .uasset に書き戻す」と同じ処理。export の配列への JSON ポインターで値を置き換え、書き出したパッケージを読み直して検証する。出力は `Output/MCP/edit-*`（ゲームのファイルは変えない） |
 
 ### FModel の画面（JP 独自）
 
@@ -519,8 +520,8 @@ CUE4Parse（サブモジュール）は変更していません。
 - 追加で開けるのは FModel に保存済みのゲームフォルダだけです。新しいゲームはまず FModel のディレクトリ選択で追加してください。
 - Fortnite [LIVE] / Valorant [LIVE] のような配信プロバイダは live としては使えますが、追加セッションとしては開けません。
 - `referencers` は IoStore のコンテナヘッダか、pak のパッケージのインポート情報だけを使います。ソフト参照の参照元は出ません。
-- MCP からアーカイブの書き換え・pak 化はできません（FModel JP の JSON 編集/pak 作成機能は画面から使ってください）。
-- 今後の候補：Wwise/FMOD バンクの音声、JSON 編集 → .uasset 書き戻しの MCP 化（要・慎重な設計）。
+- MCP からアーカイブの書き換え・pak 化はできません。`write_edited_asset` は編集した .uasset などを出力フォルダーに書くだけです（pak 作成は画面から使ってください）。
+- 今後の候補：Wwise/FMOD バンクの音声。
 
 ---
 
