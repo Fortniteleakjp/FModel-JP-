@@ -20,9 +20,6 @@ public class CustomCodecFactory
 {
     private readonly Dictionary<string, CodecFactoryEntry> _codecs;
 
-    /// <summary>
-    /// TODO add MSADPCM, OPUS, WEM decoders
-    /// </summary>
     public CustomCodecFactory()
     {
         _codecs = new Dictionary<string, CodecFactoryEntry>
@@ -42,6 +39,9 @@ public class CustomCodecFactory
             }, "mp3", "mpeg3"),
             ["wav"] = new(s =>
             {
+                // MS ADPCM / IMA ADPCM はその場でデコードする
+                if (NativeAudioDecoder.TryCreate(s, "wav") is { } adpcm) return adpcm;
+
                 IWaveSource res = new WaveFileReader(s);
                 if (res.WaveFormat.WaveFormatTag is AudioEncoding.Pcm or AudioEncoding.IeeeFloat or AudioEncoding.Extensible) return res;
                 res.Dispose();
@@ -51,7 +51,9 @@ public class CustomCodecFactory
             }, "wav", "wave"),
             ["ogg"] = new(s => new NVorbisSource(s).ToWaveSource(), "ogg"),
             ["flac"] = new(s => new FlacFile(s), "flac", "fla"),
-            ["aiff"] = new(s => new AiffReader(s), "aiff", "aif", "aifc")
+            ["aiff"] = new(s => new AiffReader(s), "aiff", "aif", "aifc"),
+            ["wem"] = new(s => NativeAudioDecoder.TryCreate(s, "wem") ?? throw new NotSupportedException("Unsupported WEM codec"), "wem"),
+            ["opus"] = new(s => NativeAudioDecoder.TryCreate(s, "opus") ?? throw new NotSupportedException("Unsupported Opus stream"), "opus")
         };
 
         if (AacDecoder.IsSupported)
@@ -85,6 +87,6 @@ public class CustomCodecFactory
     public IWaveSource GetCodec(byte[] data, string ext)
     {
         var stream = new MemoryStream(data) { Position = 0 };
-        return _codecs.TryGetValue(ext, out var codecFactoryEntry) ? codecFactoryEntry.GetCodecAction(stream) : new MediaFoundationDecoder(stream);
+        return _codecs.TryGetValue(ext.ToLowerInvariant(), out var codecFactoryEntry) ? codecFactoryEntry.GetCodecAction(stream) : new MediaFoundationDecoder(stream);
     }
 }

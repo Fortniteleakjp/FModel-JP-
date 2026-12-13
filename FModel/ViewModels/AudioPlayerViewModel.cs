@@ -676,7 +676,8 @@ public class AudioPlayerViewModel : ViewModel, ISource, IDisposable
     {
         if (SelectedAudioFile?.Data == null)
             return false;
-        if (SelectedAudioFile.Extension == "wav")
+        // WAV と、vgmstream を使わずにデコードできる WEM / OPUS はそのまま再生する
+        if (SelectedAudioFile.Extension == "wav" || NativeAudioDecoder.CanDecode(SelectedAudioFile.Data, SelectedAudioFile.Extension))
             return true;
 
         if (!TryConvert(SelectedAudioFile.FilePath, SelectedAudioFile.Data, SelectedAudioFile.Extension, out var convertedFilePath, true))
