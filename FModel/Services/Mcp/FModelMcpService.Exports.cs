@@ -15,6 +15,7 @@ using CUE4Parse_Conversion.Sounds;
 using CUE4Parse_Conversion.Textures;
 using CUE4Parse_Conversion.Writers.UEFormat.Enums;
 using FModel.Settings;
+using ModelContextProtocol;
 using Newtonsoft.Json;
 using Serilog;
 
@@ -65,6 +66,40 @@ public sealed partial class FModelMcpService
     public object ListJobs() => new { jobs = _jobs.Values.OrderByDescending(j => j.CreatedAt).Select(j => j.Snapshot()).ToArray() };
 
     public object GetJob(string id) => Job(id).Snapshot();
+
+    /// <summary>
+    /// ジョブが終わるまで最大 waitSeconds 秒待ち、その間の進み具合を MCP の進捗通知（notifications/progress）で送る。
+    /// 通知はクライアントが progressToken を付けたときだけ届く（付けていなければ SDK が何もしない IProgress を渡す）
+    /// </summary>
+    public async Task<object> WaitJob(string id, int waitSeconds, IProgress<ProgressNotificationValue> progress, CancellationToken ct)
+    {
+        var job = Job(id);
+        if (waitSeconds is < 0 or > 60) throw new ArgumentException("waitSeconds must be 0..60.");
+
+        var deadline = DateTime.UtcNow.AddSeconds(waitSeconds);
+        var lastReported = -1;
+        while (true)
+        {
+            int completed;
+            string current;
+            lock (job.Sync)
+            {
+                if (job.Terminal || DateTime.UtcNow >= deadline) break;
+                completed = job.Results.Count;
+                current = job.CurrentPath;
+            }
+
+            if (completed != lastReported)
+            {
+                progress.Report(new ProgressNotificationValue { Progress = completed, Total = job.Total, Message = current });
+                lastReported = completed;
+            }
+
+            await Task.Delay(500, ct);
+        }
+
+        return job.Snapshot();
+    }
 
     public object JobResults(string id, int offset, int limit)
     {

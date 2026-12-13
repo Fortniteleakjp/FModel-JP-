@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Newtonsoft.Json;
@@ -315,8 +316,9 @@ public sealed class FModelMcpTools(FModelMcpService service)
     public Task<CallToolResult> ListJobs() => Run("fmodel_list_jobs", service.ListJobs);
 
     [McpServerTool(Name = "fmodel_job_status", ReadOnly = true, OpenWorld = false),
-     Description("Get export state, counts, current asset and output directory. States: queued, running, cancelling, finalizing, completed, completed_with_errors, cancelled, failed. Poll with a delay of at least one second during active jobs.")]
-    public Task<CallToolResult> JobStatus(string jobId) => Run("fmodel_job_status", () => service.GetJob(jobId));
+     Description("Get export state, counts, current asset and output directory. States: queued, running, cancelling, finalizing, completed, completed_with_errors, cancelled, failed. Poll with a delay of at least one second during active jobs. waitSeconds 1..60 waits for the job to reach a terminal state and sends MCP progress notifications (completed/total, current asset) while waiting when the request has a progressToken; it returns the status when the job ends or the time is up.")]
+    public Task<CallToolResult> JobStatus(string jobId, IProgress<ProgressNotificationValue> progress, CancellationToken cancellationToken, int waitSeconds = 0) =>
+        Run("fmodel_job_status", () => service.WaitJob(jobId, waitSeconds, progress, cancellationToken));
 
     [McpServerTool(Name = "fmodel_job_results", ReadOnly = true, OpenWorld = false),
      Description("Read paginated per-asset export results with success, file paths and errors/notes. Always check this after terminal job status; completed_with_errors is not full success.")]

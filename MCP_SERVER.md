@@ -425,7 +425,7 @@ _sessions[新しい ID] = new McpSession(...)
 
 ![エクスポートジョブの状態遷移](docs/mcp/export-job.svg)
 
-[`StartExport`](FModel/Services/Mcp/FModelMcpService.Exports.cs#L31) はパスを検証してから `McpExportJob` を作り、[`RunExport`](FModel/Services/Mcp/FModelMcpService.Exports.cs#L117) を `Task.Run` で走らせてすぐ `jobId` を返します。AI は `job_status` を 1 秒以上空けてポーリングし、終わったら `job_results` と `manifest.json` を確認します（ガイドでそう指示しています）。
+[`StartExport`](FModel/Services/Mcp/FModelMcpService.Exports.cs#L31) はパスを検証してから `McpExportJob` を作り、[`RunExport`](FModel/Services/Mcp/FModelMcpService.Exports.cs#L117) を `Task.Run` で走らせてすぐ `jobId` を返します。AI は `job_status` を 1 秒以上空けてポーリングし、終わったら `job_results` と `manifest.json` を確認します（ガイドでそう指示しています）。`job_status` に `waitSeconds`（1〜60）を付けると、ジョブが終わるかその秒数が過ぎるまで待ち、その間は MCP の進捗通知（`notifications/progress`、済んだ件数／全件数と書き出し中のアセット）を送ります。通知はリクエストに `progressToken` が付いているときだけ送られます。
 
 [`ExportOne`](FModel/Services/Mcp/FModelMcpService.Exports.cs#L208) のモード：
 
@@ -520,7 +520,7 @@ CUE4Parse（サブモジュール）は変更していません。
 - Fortnite [LIVE] / Valorant [LIVE] のような配信プロバイダは live としては使えますが、追加セッションとしては開けません。
 - `referencers` は IoStore のコンテナヘッダか、pak のパッケージのインポート情報だけを使います。ソフト参照の参照元は出ません。
 - MCP からアーカイブの書き換え・pak 化はできません（FModel JP の JSON 編集/pak 作成機能は画面から使ってください）。
-- 今後の候補：書き出しの進捗通知（MCP の progress notification）、Wwise/FMOD バンクの音声、JSON 編集 → .uasset 書き戻しの MCP 化（要・慎重な設計）。
+- 今後の候補：Wwise/FMOD バンクの音声、JSON 編集 → .uasset 書き戻しの MCP 化（要・慎重な設計）。
 
 ---
 
