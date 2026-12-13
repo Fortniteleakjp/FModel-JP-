@@ -19,6 +19,9 @@ using FModel.ViewModels;
 using FModel.Views;
 using FModel.Views.Resources.Controls;
 using ICSharpCode.AvalonEdit.Editing;
+using FormsCursor = System.Windows.Forms.Cursor;
+using RectangleF = System.Drawing.RectangleF;
+using Screen = System.Windows.Forms.Screen;
 
 namespace FModel;
 
@@ -60,6 +63,14 @@ public partial class MainWindow
         DataContext = _applicationView;
         InitializeComponent();
 
+        if (!TryRestoreWindowPlacement())
+        {
+            var workArea = Screen.FromPoint(FormsCursor.Position).WorkingArea;
+            var dpi = VisualTreeHelper.GetDpi(this);
+            Width = workArea.Width / dpi.DpiScaleX * 0.90;
+            Height = workArea.Height / dpi.DpiScaleY * 0.95;
+        }
+
         _previewResolver = new AssetExplorerPreviewResolver(_applicationView, AssetsExplorer, AssetsListExplorer, AssetsListName);
 
         AssetsExplorer.SelectionChanged += (_, e) => SyncSelection(AssetsListName, e);
@@ -67,6 +78,31 @@ public partial class MainWindow
         AssetsListName.SelectionChanged += (_, e) => SyncSelection(AssetsExplorer, e);
 
         FLogger.Logger = LogRtbName;
+    }
+
+    private bool TryRestoreWindowPlacement()
+    {
+        var settings = UserSettings.Default;
+        if (settings.MainWindowBounds is not { IsEmpty: false } bounds || !double.IsFinite(bounds.Width) || !double.IsFinite(bounds.Height))
+            return false;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var captionHeight = Math.Min(bounds.Height, SystemParameters.WindowCaptionHeight);
+        var titleBarX = (float)((bounds.Left + bounds.Width / 2) * dpi.DpiScaleX);
+        var titleBarY = (float)((bounds.Top + captionHeight / 2) * dpi.DpiScaleY);
+        if (!Screen.AllScreens.Any(screen => ((RectangleF) screen.WorkingArea).Contains(titleBarX, titleBarY)))
+            return false;
+
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = bounds.Left;
+        Top = bounds.Top;
+        Width = bounds.Width;
+        Height = bounds.Height;
+
+        if (settings.MainWindowMaximized)
+            WindowState = WindowState.Maximized;
+
+        return true;
     }
 
     // Hack to sync selection between packages tab and explorer
@@ -87,6 +123,12 @@ public partial class MainWindow
 
     private void OnClosing(object sender, CancelEventArgs e)
     {
+        if (RestoreBounds is { IsEmpty: false } bounds)
+        {
+            UserSettings.Default.MainWindowBounds = bounds;
+            UserSettings.Default.MainWindowMaximized = WindowState == WindowState.Maximized;
+        }
+
         _previewResolver.Dispose();
         _discordHandler.Dispose();
     }
