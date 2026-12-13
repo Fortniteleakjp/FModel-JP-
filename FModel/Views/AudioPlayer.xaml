@@ -149,7 +149,7 @@
                         Command="{Binding AudioPlayer.AudioCommand}" CommandParameter="Previous">
                     <Viewbox Width="16" Height="16">
                         <Canvas Width="24" Height="24">
-                            <Path Fill="#DAE5F2" Data="{StaticResource SkipPreviousIcon}" />
+                            <Path Fill="{DynamicResource ThemeTextBrush}" Data="{StaticResource SkipPreviousIcon}" />
                         </Canvas>
                     </Viewbox>
                 </Button>
@@ -159,7 +159,7 @@
                         Command="{Binding AudioPlayer.AudioCommand}" CommandParameter="Next">
                     <Viewbox Width="16" Height="16">
                         <Canvas Width="24" Height="24">
-                            <Path Fill="#DAE5F2" Data="{StaticResource SkipNextIcon}" />
+                            <Path Fill="{DynamicResource ThemeTextBrush}" Data="{StaticResource SkipNextIcon}" />
                         </Canvas>
                     </Viewbox>
                 </Button>

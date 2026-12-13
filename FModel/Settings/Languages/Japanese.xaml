@@ -482,6 +482,7 @@
     <system:String x:Key="UI_TheAccountIdAndLockerNameUsed">生成される profile_athena.json の accountId とロッカー名に使われます</system:String>
     <system:String x:Key="UI_TheBattlePassAndAccountLevelWritten">生成される profile_athena.json に書き込まれるバトルパス／アカウントレベルです</system:String>
     <system:String x:Key="UI_Themes">テーマ</system:String>
+    <system:String x:Key="UI_AppTheme">アプリのテーマ</system:String>
     <system:String x:Key="UI_ThisFileIsIdenticalInBoth">このファイルは両方のビルドで同一です</system:String>
     <system:String x:Key="UI_UEVersions">UE バージョン</system:String>
     <system:String x:Key="UI_UEVersions_2">UE バージョン *</system:String>

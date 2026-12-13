@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Input;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.TextFormatting;
 using FModel.Extensions;
@@ -30,7 +31,7 @@ public class JumpVisualLineText : VisualLineText
         var text = context.GetText(context.VisualLine.FirstDocumentLine.Offset + RelativeTextOffset + relativeOffset, DocumentLength - relativeOffset);
 
         if (text.Count != 2) // ": "
-            TextRunProperties.SetForegroundBrush(Brushes.Plum);
+            TextRunProperties.SetForegroundBrush(Application.Current.TryFindResource("ThemeGamePathBrush") as Brush ?? Brushes.Plum);
 
         return new TextCharacters(text.Text, text.Offset, text.Count, TextRunProperties);
     }

@@ -55,7 +55,7 @@
             <!-- ノードのカード。本家エクスプローラーのタイル (FileButton) に見た目を合わせる -->
             <Style x:Key="ReferenceNodeCard" TargetType="Border">
                 <Setter Property="Background" Value="{DynamicResource {x:Static adonisUi:Brushes.Layer4BackgroundBrush}}" />
-                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ThemeNodeBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1.5" />
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">

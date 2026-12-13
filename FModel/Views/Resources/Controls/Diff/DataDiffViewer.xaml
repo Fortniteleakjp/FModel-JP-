@@ -53,7 +53,7 @@
                                        ShowLineNumbers="True"
                                        BorderThickness="0"
                                        Background="{DynamicResource Brush.Layer2Background}"
-                                       Foreground="#DAE5F2" />
+                                       Foreground="{DynamicResource ThemeTextBrush}" />
                 <controls:AvalonSearchbar HorizontalAlignment="Right"
                                           VerticalAlignment="Top"
                                           Margin="8"
@@ -77,7 +77,7 @@
                                        ShowLineNumbers="True"
                                        BorderThickness="0"
                                        Background="{DynamicResource Brush.Layer2Background}"
-                                       Foreground="#DAE5F2" />
+                                       Foreground="{DynamicResource ThemeTextBrush}" />
                 <controls:AvalonSearchbar HorizontalAlignment="Right"
                                           VerticalAlignment="Top"
                                           Margin="8"

@@ -86,6 +86,14 @@ public enum ECompressedAudio
     PlayCompressed
 }
 
+public enum ETheme
+{
+    [Description("Dark")]
+    Dark,
+    [Description("White")]
+    White
+}
+
 public enum EIconStyle
 {
     [Description("Default")]

@@ -1,4 +1,5 @@
 using System;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.TextFormatting;
 using ICSharpCode.AvalonEdit.Rendering;
@@ -23,7 +24,7 @@ public class HexColorVisualLineText : VisualLineText
         var text = context.GetText(context.VisualLine.FirstDocumentLine.Offset + RelativeTextOffset + relativeOffset, DocumentLength - relativeOffset);
 
         if (text.Count != 2) // ": "
-            TextRunProperties.SetForegroundBrush(Brushes.PeachPuff);
+            TextRunProperties.SetForegroundBrush(Application.Current.TryFindResource("ThemeHexBrush") as Brush ?? Brushes.PeachPuff);
 
         return new TextCharacters(text.Text, text.Offset, text.Count, TextRunProperties);
     }

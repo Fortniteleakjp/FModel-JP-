@@ -4,7 +4,9 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 using FModel.Framework;
 using FModel.Settings;
 using FModel.ViewModels.Commands;
@@ -68,12 +70,25 @@ public class CustomDirectoriesViewModel : ViewModel
         UserSettings.Default.CurrentDir.Directories = directories;
     }
 
+    // 白一色のアイコンを、テーマの文字色で塗る（ホワイトのテーマでも見えるように）
+    private static Rectangle MenuIcon(string name)
+    {
+        var icon = new Rectangle
+        {
+            Width = 16,
+            Height = 16,
+            OpacityMask = new ImageBrush(new BitmapImage(new Uri($"pack://application:,,,/FModel;component/Resources/{name}.png")))
+        };
+        icon.SetResourceReference(Shape.FillProperty, AdonisUI.Brushes.ForegroundBrush);
+        return icon;
+    }
+
     private IEnumerable<Control> EnumerateDirectories()
     {
         yield return new MenuItem
         {
             Header = "Add Directory",
-            Icon = new Image { Source = new BitmapImage(new Uri("/FModel;component/Resources/add_directory.png", UriKind.Relative)) },
+            Icon = MenuIcon("add_directory"),
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Center,
             Command = AddEditDirectoryCommand
@@ -101,7 +116,7 @@ public class CustomDirectoriesViewModel : ViewModel
         yield return new MenuItem
         {
             Header = "Go To",
-            Icon = new Image { Source = new BitmapImage(new Uri("/FModel;component/Resources/go_to_directory.png", UriKind.Relative)) },
+            Icon = MenuIcon("go_to_directory"),
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Center,
             Command = GoToCommand,
@@ -110,7 +125,7 @@ public class CustomDirectoriesViewModel : ViewModel
         yield return new MenuItem
         {
             Header = "Edit Directory",
-            Icon = new Image { Source = new BitmapImage(new Uri("/FModel;component/Resources/edit.png", UriKind.Relative)) },
+            Icon = MenuIcon("edit"),
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Center,
             Command = AddEditDirectoryCommand,
@@ -120,7 +135,7 @@ public class CustomDirectoriesViewModel : ViewModel
         {
             Header = "Delete Directory",
             StaysOpenOnClick = true,
-            Icon = new Image { Source = new BitmapImage(new Uri("/FModel;component/Resources/delete.png", UriKind.Relative)) },
+            Icon = MenuIcon("delete"),
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Center,
             Command = DeleteDirectoryCommand,

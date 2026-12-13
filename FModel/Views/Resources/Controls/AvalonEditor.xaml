@@ -107,7 +107,7 @@
         </Grid>
 
         <avalonEdit:TextEditor x:Name="MyAvalonEditor" Grid.Row="0" Grid.RowSpan="2" SyntaxHighlighting="{Binding Highlighter}" Document="{Binding Document}"
-                               FontFamily="Consolas" FontSize="{Binding FontSize}" ShowLineNumbers="True" Foreground="#DAE5F2"
+                               FontFamily="Consolas" FontSize="{Binding FontSize}" ShowLineNumbers="True" Foreground="{DynamicResource ThemeTextBrush}"
                                IsReadOnly="{Binding IsEditingJson, Converter={x:Static converters:InvertBooleanConverter.Instance}, FallbackValue=True}"
                                Background="{DynamicResource {x:Static adonisUi:Brushes.Layer3BackgroundBrush}}" PreviewMouseWheel="OnPreviewMouseWheel"
                                TextChanged="OnTextChanged" MouseHover="OnMouseHover" MouseHoverStopped="OnMouseHoverStopped" PreviewMouseUp="OnMouseRelease" />

@@ -127,6 +127,13 @@ public class SettingsViewModel : ViewModel
         set => SetProperty(ref _selectedCosmeticStyle, value);
     }
 
+    private ETheme _selectedTheme;
+    public ETheme SelectedTheme
+    {
+        get => _selectedTheme;
+        set => SetProperty(ref _selectedTheme, value);
+    }
+
     private EJsonHighlightTheme _selectedJsonHighlightTheme;
     public EJsonHighlightTheme SelectedJsonHighlightTheme
     {
@@ -158,6 +165,7 @@ public class SettingsViewModel : ViewModel
     public ReadOnlyObservableCollection<ECompressedAudio> CompressedAudios { get; private set; }
     public ReadOnlyObservableCollection<EUsmapCompressionMethod> MappingCompressions { get; private set; }
     public ReadOnlyObservableCollection<EIconStyle> CosmeticStyles { get; private set; }
+    public ReadOnlyObservableCollection<ETheme> Themes { get; private set; }
     public ReadOnlyObservableCollection<EJsonHighlightTheme> JsonHighlightThemes { get; private set; }
 
     private string _gameSnapshot;
@@ -195,6 +203,7 @@ public class SettingsViewModel : ViewModel
         SelectedCosmeticStyle = UserSettings.Default.CosmeticStyle;
         CriwareDecryptionKey = UserSettings.Default.CurrentDir.CriwareDecryptionKey;
         UnluacOpcodeMap = UserSettings.Default.CurrentDir.UnluacOpCodeMap;
+        SelectedTheme = UserSettings.Default.Theme;
         SelectedJsonHighlightTheme = UserSettings.Default.JsonHighlightTheme;
         SelectedInterfaceLanguage = UserSettings.Default.InterfaceLanguage;
         SelectedAesReload = UserSettings.Default.AesReload;
@@ -208,6 +217,7 @@ public class SettingsViewModel : ViewModel
         CompressedAudios = new ReadOnlyObservableCollection<ECompressedAudio>(new ObservableCollection<ECompressedAudio>(EnumerateCompressedAudios()));
         MappingCompressions = new ReadOnlyObservableCollection<EUsmapCompressionMethod>(new ObservableCollection<EUsmapCompressionMethod>(EnumerateMappingCompressions()));
         CosmeticStyles = new ReadOnlyObservableCollection<EIconStyle>(new ObservableCollection<EIconStyle>(EnumerateCosmeticStyles()));
+        Themes = new ReadOnlyObservableCollection<ETheme>(new ObservableCollection<ETheme>(Enum.GetValues<ETheme>()));
         JsonHighlightThemes = new ReadOnlyObservableCollection<EJsonHighlightTheme>(new ObservableCollection<EJsonHighlightTheme>(EnumerateJsonHighlightThemes()));
     }
 
@@ -245,6 +255,12 @@ public class SettingsViewModel : ViewModel
         UserSettings.Default.AesReload = SelectedAesReload;
         UserSettings.Default.DiscordRpc = SelectedDiscordRpc;
         UserSettings.Default.JsonHighlightTheme = SelectedJsonHighlightTheme;
+
+        if (UserSettings.Default.Theme != SelectedTheme)
+        {
+            UserSettings.Default.Theme = SelectedTheme;
+            App.ApplyTheme(); // DynamicResource の色はそのまま切り替わる
+        }
 
         Options.SaveAsUserDefaults();
 

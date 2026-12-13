@@ -5,6 +5,7 @@ using System.Windows.Media;
 using CUE4Parse.Utils;
 using FModel.ViewModels;
 using ICSharpCode.AvalonEdit;
+using ICSharpCode.AvalonEdit.Rendering;
 using ICSharpCode.AvalonEdit.Document;
 using SkiaSharp;
 
@@ -30,7 +31,7 @@ public partial class PropertiesPopout
         MyAvalonEditor.SyntaxHighlighting = contextViewModel.Highlighter;
         MyAvalonEditor.ScrollToVerticalOffset(contextViewModel.ScrollPosition);
         MyAvalonEditor.TextArea.TextView.LinkTextBackgroundBrush = null;
-        MyAvalonEditor.TextArea.TextView.LinkTextForegroundBrush = Brushes.Cornsilk;
+        MyAvalonEditor.TextArea.TextView.SetResourceReference(TextView.LinkTextForegroundBrushProperty, "ThemeLinkBrush");
         MyAvalonEditor.TextArea.TextView.ElementGenerators.Add(new GamePathElementGenerator());
         MyAvalonEditor.TextArea.TextView.ElementGenerators.Add(new JumpElementGenerator());
         MyAvalonEditor.TextArea.TextView.ElementGenerators.Add(new HexColorElementGenerator());

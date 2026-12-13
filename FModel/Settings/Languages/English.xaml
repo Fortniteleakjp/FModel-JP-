@@ -482,6 +482,7 @@
     <system:String x:Key="UI_TheAccountIdAndLockerNameUsed">The account id and locker name used in the generated profile_athena.json</system:String>
     <system:String x:Key="UI_TheBattlePassAndAccountLevelWritten">The battle pass and account level written into the generated profile_athena.json</system:String>
     <system:String x:Key="UI_Themes">Themes</system:String>
+    <system:String x:Key="UI_AppTheme">App Theme</system:String>
     <system:String x:Key="UI_ThisFileIsIdenticalInBoth">This file is identical in both builds</system:String>
     <system:String x:Key="UI_UEVersions">UE Versions</system:String>
     <system:String x:Key="UI_UEVersions_2">UE Versions *</system:String>

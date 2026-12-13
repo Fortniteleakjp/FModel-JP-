@@ -8,6 +8,7 @@ using System.Windows.Media;
 using DiffPlex.DiffBuilder;
 using DiffPlex.DiffBuilder.Model;
 using FModel.Extensions;
+using ICSharpCode.AvalonEdit.Rendering;
 
 namespace FModel.Views.Resources.Controls.Diff;
 
@@ -37,9 +38,8 @@ public partial class DataDiffViewer
         InitializeComponent();
 
         var highlighter = AvalonExtensions.HighlighterSelector(extension);
-        var linkBrush = Brushes.Cornsilk;
-        AvalonLeft.TextArea.TextView.LinkTextForegroundBrush = linkBrush;
-        AvalonRight.TextArea.TextView.LinkTextForegroundBrush = linkBrush;
+        AvalonLeft.TextArea.TextView.SetResourceReference(TextView.LinkTextForegroundBrushProperty, "ThemeLinkBrush");
+        AvalonRight.TextArea.TextView.SetResourceReference(TextView.LinkTextForegroundBrushProperty, "ThemeLinkBrush");
         AvalonLeft.SyntaxHighlighting = highlighter;
         AvalonRight.SyntaxHighlighting = highlighter;
 

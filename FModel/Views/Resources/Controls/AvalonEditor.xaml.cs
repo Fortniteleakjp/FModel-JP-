@@ -11,6 +11,7 @@ using FModel.Framework;
 using FModel.Services;
 using FModel.ViewModels;
 using ICSharpCode.AvalonEdit;
+using ICSharpCode.AvalonEdit.Rendering;
 using SkiaSharp;
 
 namespace FModel.Views.Resources.Controls;
@@ -42,7 +43,7 @@ public partial class AvalonEditor
         YesWeEditor = MyAvalonEditor;
         YesWeSearch = WpfSuckMyDick;
         MyAvalonEditor.TextArea.TextView.LinkTextBackgroundBrush = null;
-        MyAvalonEditor.TextArea.TextView.LinkTextForegroundBrush = Brushes.Cornsilk;
+        MyAvalonEditor.TextArea.TextView.SetResourceReference(TextView.LinkTextForegroundBrushProperty, "ThemeLinkBrush");
         MyAvalonEditor.TextArea.TextView.ElementGenerators.Add(new GamePathElementGenerator());
         MyAvalonEditor.TextArea.TextView.ElementGenerators.Add(new JumpElementGenerator());
         MyAvalonEditor.TextArea.TextView.ElementGenerators.Add(new HexColorElementGenerator());

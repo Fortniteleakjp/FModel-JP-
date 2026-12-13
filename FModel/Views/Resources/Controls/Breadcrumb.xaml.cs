@@ -61,7 +61,7 @@ public partial class Breadcrumb
                     {
                         new Path
                         {
-                            Fill = Brushes.White,
+                            Fill = Application.Current.TryFindResource("NeutralBrush") as Brush ?? Brushes.White,
                             Data = Geometry.Parse(NavigateNext),
                             Opacity = 0.6
                         }

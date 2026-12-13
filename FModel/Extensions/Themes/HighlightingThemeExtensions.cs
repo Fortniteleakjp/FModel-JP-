@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Windows;
+using FModel.Settings;
 using System.Windows.Media;
 using ICSharpCode.AvalonEdit.Highlighting;
 using static FModel.Extensions.AvalonExtensions;
@@ -21,13 +23,45 @@ public static class HighlightingThemeExtensions
         Apply(highlighter, "Escape", palette.Escape);
     }
 
+    private static readonly Dictionary<HighlightingColor, HighlightingBrush> _darkForegrounds = new();
+
+    /// <summary>
+    /// JSON 以外のハイライトの色をテーマに合わせる。xshd の色はダーク用なので、元の色を覚えておいて切り替える
+    /// </summary>
+    public static IHighlightingDefinition ApplyAppTheme(this IHighlightingDefinition highlighter)
+    {
+        foreach (var namedColor in highlighter.NamedHighlightingColors)
+        {
+            if (!_darkForegrounds.TryGetValue(namedColor, out var dark))
+                _darkForegrounds[namedColor] = dark = namedColor.Foreground;
+
+            namedColor.Foreground = dark?.GetColor(null) is { } color ? new SimpleHighlightingBrush(ForTheme(color)) : dark;
+        }
+
+        return highlighter;
+    }
+
+    // ホワイトのテーマでは、明るすぎる色を白い背景で読める明るさまで落とす（色合いは変えない）
+    private static Color ForTheme(Color color)
+    {
+        if (UserSettings.Default.Theme != ETheme.White)
+            return color;
+
+        var luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255;
+        if (luminance <= 0.40)
+            return color;
+
+        var scale = 0.40 / luminance;
+        return Color.FromArgb(color.A, (byte) (color.R * scale), (byte) (color.G * scale), (byte) (color.B * scale));
+    }
+
     private static void Apply(IHighlightingDefinition highlighter, string name, HighlightColor color)
     {
         var namedColor = highlighter.GetNamedColor(name);
         if (namedColor is null)
             return;
 
-        namedColor.Foreground = new SimpleHighlightingBrush((Color) ColorConverter.ConvertFromString(color.Foreground));
+        namedColor.Foreground = new SimpleHighlightingBrush(ForTheme((Color) ColorConverter.ConvertFromString(color.Foreground)));
         namedColor.FontWeight = color.Bold ? FontWeights.Bold : null;
         namedColor.FontStyle = color.Italic ? FontStyles.Italic : null;
     }

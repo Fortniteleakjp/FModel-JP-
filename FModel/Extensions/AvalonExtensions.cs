@@ -33,6 +33,16 @@ public static class AvalonExtensions
         return HighlightingLoader.Load(reader, HighlightingManager.Instance);
     }
 
+    /// <summary>
+    /// テーマを切り替えたとき、開いているタブのハイライトの色も切り替える
+    /// </summary>
+    public static void ApplyTheme()
+    {
+        _jsonHighlighter.ApplyJsonTheme(Settings.UserSettings.Default.JsonHighlightTheme);
+        foreach (var highlighter in new[] { _iniHighlighter, _xmlHighlighter, _cppHighlighter, _changelogHighlighter, _verseHighlighter, _luaHighlighter })
+            highlighter.ApplyAppTheme();
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static IHighlightingDefinition HighlighterSelector(string ext)
     {
@@ -40,20 +50,20 @@ public static class AvalonExtensions
         {
             case "lua":
             case "luac":
-                return _luaHighlighter;
+                return _luaHighlighter.ApplyAppTheme();
             case "ini":
             case "csv":
-                return _iniHighlighter;
+                return _iniHighlighter.ApplyAppTheme();
             case "xml":
             case "tps":
-                return _xmlHighlighter;
+                return _xmlHighlighter.ApplyAppTheme();
             case "h":
             case "cpp":
-                return _cppHighlighter;
+                return _cppHighlighter.ApplyAppTheme();
             case "changelog":
-                return _changelogHighlighter;
+                return _changelogHighlighter.ApplyAppTheme();
             case "verse":
-                return _verseHighlighter;
+                return _verseHighlighter.ApplyAppTheme();
             case "bat":
             case "txt":
             case "pem":

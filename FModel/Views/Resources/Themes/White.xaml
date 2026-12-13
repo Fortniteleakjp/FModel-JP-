@@ -1,0 +1,43 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:adonisUi="clr-namespace:AdonisUI;assembly=AdonisUI">
+    <!-- ホワイト: AdonisUI のライトの配色はグレーの濃淡が近くて見分けにくいので、背景・枠・文字の色をはっきり分ける -->
+    <Color x:Key="{x:Static adonisUi:Colors.ForegroundColor}">#1F2328</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.DisabledForegroundColor}">#6E7781</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.WindowButtonHighlightColor}">#E6E9ED</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.WindowButtonInteractionColor}">#D0D7DE</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer0BackgroundColor}">#F5F6F8</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer0BorderColor}">#D0D7DE</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer1BackgroundColor}">#FFFFFF</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer1BorderColor}">#C9D1D9</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer1HighlightColor}">#EEF1F4</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer1HighlightBorderColor}">#8C959F</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer1IntenseHighlightColor}">#E3E8ED</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer1IntenseHighlightBorderColor}">#57606A</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer2BackgroundColor}">#FAFBFC</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer2BorderColor}">#D0D7DE</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer2HighlightColor}">#EEF1F4</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer2HighlightBorderColor}">#8C959F</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer2IntenseHighlightColor}">#E3E8ED</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer2IntenseHighlightBorderColor}">#57606A</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer3BackgroundColor}">#FFFFFF</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer3BorderColor}">#D0D7DE</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer3HighlightColor}">#F0F3F6</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer3HighlightBorderColor}">#8C959F</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer3IntenseHighlightColor}">#E3E8ED</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer3IntenseHighlightBorderColor}">#57606A</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer4BackgroundColor}">#FFFFFF</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer4BorderColor}">#C9D1D9</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer4HighlightColor}">#F0F3F6</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer4HighlightBorderColor}">#8C959F</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer4IntenseHighlightColor}">#E3E8ED</Color>
+    <Color x:Key="{x:Static adonisUi:Colors.Layer4IntenseHighlightBorderColor}">#57606A</Color>
+
+    <SolidColorBrush x:Key="ThemeTextBrush" Color="#1F2328" />
+    <SolidColorBrush x:Key="ThemeLinkBrush" Color="#0969DA" />
+    <SolidColorBrush x:Key="ThemeGamePathBrush" Color="#8250DF" />
+    <SolidColorBrush x:Key="ThemeHexBrush" Color="#BC4C00" />
+    <SolidColorBrush x:Key="ThemeHintBrush" Color="#57606A" />
+    <SolidColorBrush x:Key="ThemeNodeBorderBrush" Color="#D0D7DE" />
+    <SolidColorBrush x:Key="NeutralBrush" Color="#57606A" />
+</ResourceDictionary>

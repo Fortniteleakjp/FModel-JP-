@@ -635,6 +635,13 @@ public sealed class UserSettings : ViewModel
         }
     }
 
+    private ETheme _theme;
+    public ETheme Theme
+    {
+        get => _theme;
+        set => SetProperty(ref _theme, value);
+    }
+
     private EJsonHighlightTheme _jsonHighlightTheme;
     public EJsonHighlightTheme JsonHighlightTheme
     {

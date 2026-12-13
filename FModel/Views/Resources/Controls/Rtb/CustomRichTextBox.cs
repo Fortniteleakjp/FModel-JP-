@@ -7,6 +7,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using FModel.Settings;
 
 namespace FModel.Views.Resources.Controls;
 
@@ -116,11 +117,60 @@ public class FLogger : ITextFormatter
         {
             Logger.Document.ContentEnd.InsertTextInRun(message);
             Logger.Selection.Select(Logger.Document.ContentStart.GetPositionAtOffset(_previous), Logger.Document.ContentEnd);
-            Logger.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, _brushConverter.ConvertFromString(color));
+            Logger.Selection.ApplyPropertyValue(TextElement.ForegroundProperty, _brushConverter.ConvertFromString(ThemeColor(color)));
         }
         finally
         {
             Finally(newLine);
+        }
+    }
+
+    // ホワイトのテーマで使うログの色（左がダーク用の色）
+    private static readonly (string Dark, string White)[] _themeColors =
+    [
+        (Constants.WHITE, "#1F2328"), (Constants.GRAY, "#59636E"), (Constants.RED, "#CF222E"),
+        (Constants.GREEN, "#1A7F37"), (Constants.YELLOW, "#9A6700"), (Constants.BLUE, "#0969DA")
+    ];
+
+    private static string ThemeColor(string color)
+    {
+        if (UserSettings.Default.Theme != ETheme.White) return color;
+        foreach (var (dark, white) in _themeColors)
+        {
+            if (string.Equals(dark, color, StringComparison.OrdinalIgnoreCase)) return white;
+        }
+        return color;
+    }
+
+    /// <summary>
+    /// テーマを切り替えたとき、表示済みのログの色も切り替える
+    /// </summary>
+    public static void ApplyTheme()
+    {
+        if (Logger is null) return;
+
+        var white = UserSettings.Default.Theme == ETheme.White;
+        foreach (var block in Logger.Document.Blocks)
+        {
+            if (block is Paragraph paragraph) Recolor(paragraph.Inlines, white);
+        }
+    }
+
+    private static void Recolor(InlineCollection inlines, bool white)
+    {
+        foreach (var inline in inlines)
+        {
+            if (inline.ReadLocalValue(TextElement.ForegroundProperty) is SolidColorBrush brush)
+            {
+                foreach (var (dark, light) in _themeColors)
+                {
+                    if (brush.Color != (Color) ColorConverter.ConvertFromString(white ? dark : light)) continue;
+                    inline.Foreground = (Brush) _brushConverter.ConvertFromString(white ? light : dark);
+                    break;
+                }
+            }
+
+            if (inline is Span span) Recolor(span.Inlines, white);
         }
     }
 

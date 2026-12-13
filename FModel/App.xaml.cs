@@ -13,6 +13,7 @@ using FModel.Framework;
 using FModel.Services;
 using FModel.Settings;
 using FModel.ViewModels;
+using FModel.Views.Resources.Controls;
 using Newtonsoft.Json;
 using Serilog.Events;
 using Serilog.Sinks.SystemConsole.Themes;
@@ -37,6 +38,47 @@ public partial class App
     static extern string BrandingFormatString(string format);
 
     private const string LanguageDictionaryFolder = "Settings/Languages/";
+    private const string ThemeDictionaryFolder = "Views/Resources/Themes/";
+    private static ETheme _appliedTheme = ETheme.Dark;
+
+    /// <summary>
+    /// テーマを切り替える。AdonisUI の配色と、FModel の文字色（Views/Resources/Themes）を入れ替える
+    /// </summary>
+    public static void ApplyTheme()
+    {
+        if (Current is null) return;
+
+        var theme = UserSettings.Default.Theme;
+        if (theme == _appliedTheme) return;
+
+        try
+        {
+            AdonisUI.ResourceLocator.SetColorScheme(Current.Resources,
+                theme == ETheme.White ? AdonisUI.ResourceLocator.LightColorScheme : AdonisUI.ResourceLocator.DarkColorScheme);
+
+            var merged = Current.Resources.MergedDictionaries;
+            foreach (var stale in merged
+                         .Where(d => d.Source?.OriginalString.Contains(ThemeDictionaryFolder, StringComparison.OrdinalIgnoreCase) == true)
+                         .ToList())
+            {
+                merged.Remove(stale);
+            }
+
+            merged.Add(new ResourceDictionary
+            {
+                Source = new Uri($"pack://application:,,,/FModel;component/{ThemeDictionaryFolder}{theme}.xaml")
+            });
+
+            _appliedTheme = theme;
+            FLogger.ApplyTheme();
+            Extensions.AvalonExtensions.ApplyTheme();
+            AvalonEditor.YesWeEditor?.TextArea.TextView.Redraw();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to apply the theme");
+        }
+    }
 
     /// <summary>
     /// Merges the interface language dictionaries. English is always loaded first so that a key missing from
@@ -87,6 +129,7 @@ public partial class App
         UserSettings.Default = UserSettings.Load(out var settingsMessages);
 
         ApplyInterfaceLanguage();
+        ApplyTheme();
 
         var createMe = false;
         if (!Directory.Exists(UserSettings.Default.OutputDirectory))

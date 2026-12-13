@@ -1,0 +1,12 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:adonisUi="clr-namespace:AdonisUI;assembly=AdonisUI">
+    <!-- ダーク: これまでの色 -->
+    <SolidColorBrush x:Key="ThemeTextBrush" Color="#DAE5F2" />
+    <SolidColorBrush x:Key="ThemeLinkBrush" Color="Cornsilk" />
+    <SolidColorBrush x:Key="ThemeGamePathBrush" Color="Plum" />
+    <SolidColorBrush x:Key="ThemeHexBrush" Color="PeachPuff" />
+    <SolidColorBrush x:Key="ThemeHintBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer1InteractionForegroundColor}}" />
+    <SolidColorBrush x:Key="ThemeNodeBorderBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="NeutralBrush" Color="White" />
+</ResourceDictionary>
