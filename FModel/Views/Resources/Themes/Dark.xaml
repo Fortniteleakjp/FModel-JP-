@@ -6,7 +6,8 @@
     <SolidColorBrush x:Key="ThemeLinkBrush" Color="Cornsilk" />
     <SolidColorBrush x:Key="ThemeGamePathBrush" Color="Plum" />
     <SolidColorBrush x:Key="ThemeHexBrush" Color="PeachPuff" />
-    <SolidColorBrush x:Key="ThemeHintBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer1InteractionForegroundColor}}" />
+    <!-- Layer1InteractionForegroundColor は別のリソースを指しているだけで、ブラシの色には使えない（開くと落ちる）。ダークでは白 -->
+    <SolidColorBrush x:Key="ThemeHintBrush" Color="White" />
     <SolidColorBrush x:Key="ThemeNodeBorderBrush" Color="Transparent" />
     <SolidColorBrush x:Key="ThemeFileTileBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer4BackgroundColor}}" />
     <SolidColorBrush x:Key="ThemeFolderTileBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer2BackgroundColor}}" />
