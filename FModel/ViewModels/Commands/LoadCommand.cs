@@ -195,10 +195,12 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
                 var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var entry in backup) paths.Add(entry.Path);
 
+                // Files は ReadOrder の高い順に列挙されるので、同じパスは最初の 1 件（パス指定で開かれるもの）だけ残す
+                var added = new HashSet<string>(_applicationView.CUE4Parse.Provider.PathComparer);
                 foreach (var (key, asset) in _applicationView.CUE4Parse.Provider.Files)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (asset.IsUePackagePayload || paths.Contains(key)) continue;
+                    if (asset.IsUePackagePayload || paths.Contains(key) || !added.Add(key)) continue;
 
                     entries.Add(asset);
                 }
