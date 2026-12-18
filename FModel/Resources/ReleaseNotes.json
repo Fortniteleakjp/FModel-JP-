@@ -66,6 +66,20 @@
           }
         },
         {
+          "type": "Added",
+          "text": {
+            "en": "Settings: \"App Theme\" chooses between the existing Dark theme and a new White theme, applied as soon as the settings are saved. The editor, log, links, game paths and icons follow the theme, and syntax highlighting keeps its hues but is darker on White.",
+            "ja": "設定: 「アプリのテーマ」で、これまでのダークと新しいホワイトを選べるようにしました。保存するとすぐ切り替わります。エディター・ログ・リンク・ゲームのパス・アイコンの色もテーマに合わせ、構文ハイライトはホワイトでは色合いを変えずに暗くします。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "Find in file (Ctrl+F): the search bar shows the current match and the number of matches (\"3 / 12\"), the count alone when no match is selected, or \"No results\". It is recounted as soon as the text, case, whole word or regex option changes, and an invalid regular expression is reported.",
+            "ja": "ファイル内検索（Ctrl+F）: 検索バーに「選択中の番号 / ヒット数」を表示するようにしました。選択中のヒットが無いときは件数を、見つからないときは「結果なし」を表示します。文字列や大文字・小文字、単語単位、正規表現を変えるとすぐ数え直し、正規表現が正しくないときはその旨を表示します。"
+          }
+        },
+        {
           "type": "Changed",
           "text": {
             "en": "MCP: find_references can list soft dependencies (direction=soft_dependencies) and finds referencers in games using paks or loose files too. Long searches go on in the background and return their progress after 30 seconds; call again with the same arguments for the result.",
@@ -189,6 +203,13 @@
           "text": {
             "en": "Reference Viewer crashed when opened: it still used a shared style that upstream FModel removed.",
             "ja": "参照ビューアを開くと、エラーで落ちる問題を修正しました。本家で共通の表示部品が削除されたのに、参照ビューアがそれを使い続けていました。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "The \"All (New)\" loading mode listed a file once per archive when the same path was in several archives. Only the one with the highest read order, the one opened by path, is listed now.",
+            "ja": "読み込みモード「All (New)」で、同じパスのファイルが複数のアーカイブに入っていると、アーカイブの数だけ一覧に並ぶ問題を修正しました。読み込み優先度がいちばん高いもの（パスを指定して開いたときに使われるもの）だけを表示します。"
           }
         }
       ]
