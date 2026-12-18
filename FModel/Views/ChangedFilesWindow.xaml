@@ -23,22 +23,18 @@
     </adonisControls:AdonisWindow.Style>
 
     <adonisControls:AdonisWindow.Resources>
-        <!-- 種類ごとの色。一覧・絞り込みボタン・変更内容で同じ色を使う -->
-        <SolidColorBrush x:Key="AddedBrush" Color="#6CC070" />
-        <SolidColorBrush x:Key="ModifiedBrush" Color="#E3B341" />
-        <SolidColorBrush x:Key="RemovedBrush" Color="#F0787A" />
-
+        <!-- 種類ごとの色（ThemeAddedTextBrush など）はテーマに置き、一覧・絞り込みボタン・変更内容で同じ色を使う -->
         <Style x:Key="KindTextStyle" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="added">
-                    <Setter Property="Foreground" Value="{StaticResource AddedBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeAddedTextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="modified">
-                    <Setter Property="Foreground" Value="{StaticResource ModifiedBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeModifiedTextBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="removed">
-                    <Setter Property="Foreground" Value="{StaticResource RemovedBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeRemovedTextBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -263,7 +259,7 @@
                             <TextBlock Margin="0 2 0 0" Opacity=".65" TextWrapping="Wrap">
                                 <Run Text="{DynamicResource UI_ChangedFiles_Archive}" /><Run Text=": " /><Run Text="{Binding SelectedItem.Archive, Mode=OneWay}" />
                             </TextBlock>
-                            <TextBlock Margin="0 2 0 0" Foreground="{StaticResource ModifiedBrush}" Text="{DynamicResource UI_ChangedFiles_NotLocal}">
+                            <TextBlock Margin="0 2 0 0" Foreground="{DynamicResource ThemeModifiedTextBrush}" Text="{DynamicResource UI_ChangedFiles_NotLocal}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Visibility" Value="Collapsed" />
@@ -285,16 +281,16 @@
                                             <Setter Property="FontWeight" Value="SemiBold" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding DetailKind}" Value="added">
-                                                    <Setter Property="Foreground" Value="{StaticResource AddedBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeAddedTextBrush}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding DetailKind}" Value="modified">
-                                                    <Setter Property="Foreground" Value="{StaticResource ModifiedBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeModifiedTextBrush}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding DetailKind}" Value="binary">
-                                                    <Setter Property="Foreground" Value="{StaticResource ModifiedBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeModifiedTextBrush}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding DetailKind}" Value="removed">
-                                                    <Setter Property="Foreground" Value="{StaticResource RemovedBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeRemovedTextBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>

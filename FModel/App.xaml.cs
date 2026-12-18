@@ -73,6 +73,10 @@ public partial class App
             FLogger.ApplyTheme();
             Extensions.AvalonExtensions.ApplyTheme();
             AvalonEditor.YesWeEditor?.TextArea.TextView.Redraw();
+            // アイコンの色はコンバーターで決めているので、DynamicResource のようには切り替わらない。
+            // 起動時（メインウインドウを作る前）は ApplicationView をまだ作らせない
+            if (Current.MainWindow != null)
+                ApplicationService.ApplicationView.CUE4Parse?.AssetsFolder.RefreshIcons();
         }
         catch (Exception ex)
         {

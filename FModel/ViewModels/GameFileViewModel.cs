@@ -95,6 +95,9 @@ public class GameFileViewModel(GameFile asset) : ViewModel
     public string ChangeKind => _applicationView.CUE4Parse?.AssetsFolder.GetChangeKind(Asset.Path);
     public void RefreshChangeKind() => RaisePropertyChanged(nameof(ChangeKind));
 
+    /// <summary>テーマを切り替えたとき、アイコンの色（ホワイトでは暗くする）を決め直させる</summary>
+    public void RefreshIcon() => RaisePropertyChanged(nameof(IconStyle));
+
     private string _resolvedAssetType = asset.Extension;
     public string ResolvedAssetType
     {

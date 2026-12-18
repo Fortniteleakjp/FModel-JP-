@@ -90,6 +90,15 @@ public class AssetsListViewModel
             asset.RefreshChangeKind();
     }
 
+    /// <summary>作り済みのファイルにだけ、アイコンの色を決め直させる</summary>
+    public void RefreshIcons()
+    {
+        if (_assets == null)
+            return;
+        foreach (var asset in _assets)
+            asset.RefreshIcon();
+    }
+
     /// <summary>
     /// フィルターが変わったときだけ差し替え、同じなら再評価だけする。null を渡すとフィルターを外す。
     /// ビューをまだ作っていなければ覚えておくだけ（遅延生成のまま）。

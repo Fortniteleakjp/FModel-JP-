@@ -36,7 +36,7 @@ public partial class ChangedFilesWindow
         InitializeComponent();
 
         DetailEditor.TextArea.TextView.LineTransformers.Add(new DiffLineColorizer(
-            (Brush) Resources["AddedBrush"], (Brush) Resources["RemovedBrush"], (Brush) Resources["ModifiedBrush"]));
+            (Brush) FindResource("ThemeAddedTextBrush"), (Brush) FindResource("ThemeRemovedTextBrush"), (Brush) FindResource("ThemeModifiedTextBrush")));
         _viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(ChangedFilesViewModel.DetailText))

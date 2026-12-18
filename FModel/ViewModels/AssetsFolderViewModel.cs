@@ -393,6 +393,13 @@ public class AssetsFolderViewModel : ViewModel
 
     public string GetChangeKind(string path) => _changeKinds.GetValueOrDefault(path);
 
+    /// <summary>テーマを切り替えたとき、表示済みのファイルのアイコンの色を決め直す。UI スレッドで呼ぶ</summary>
+    public void RefreshIcons()
+    {
+        foreach (var folder in _foldersByPath.Values)
+            folder.AssetsList.RefreshIcons();
+    }
+
     /// <summary>前のビルドからの変更を覚えて、ツリーのフォルダーと作り済みのファイルに印を付ける。UI スレッドで呼ぶ</summary>
     public void SetChangeMarks(Dictionary<string, string> changeKinds)
     {

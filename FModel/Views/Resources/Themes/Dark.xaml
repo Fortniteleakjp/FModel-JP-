@@ -13,4 +13,8 @@
     <SolidColorBrush x:Key="ThemeFolderTileBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer2BackgroundColor}}" />
     <SolidColorBrush x:Key="ThemeThumbnailBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer3BorderColor}}" />
     <SolidColorBrush x:Key="NeutralBrush" Color="White" />
+    <!-- 前のビルドからの変更を表す文字の色（変更されたファイル） -->
+    <SolidColorBrush x:Key="ThemeAddedTextBrush" Color="#6CC070" />
+    <SolidColorBrush x:Key="ThemeModifiedTextBrush" Color="#E3B341" />
+    <SolidColorBrush x:Key="ThemeRemovedTextBrush" Color="#F0787A" />
 </ResourceDictionary>
