@@ -227,7 +227,7 @@
                 <Button Grid.Column="2" ToolTip="{DynamicResource UI_RemoveFromQueue}" Click="OnRemoveFromQueueClick"
                         Visibility="{Binding DataContext.CanExport, RelativeSource={RelativeSource AncestorType=adonisControls:AdonisWindow}, Converter={StaticResource BoolToVisibilityConverter}}"
                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="0" Margin="0" Focusable="False"
-                        Foreground="#EF5350" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
+                        Foreground="{DynamicResource ThemeErrorTextBrush}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
                     <Viewbox Width="16" Height="16">
                         <Canvas Width="24" Height="24">
                             <Path Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -324,11 +324,11 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsCanceled}" Value="True">
                                     <Setter Property="Text" Value="Export canceled" />
-                                    <Setter Property="Foreground" Value="#EF5350" />
+                                    <Setter Property="Foreground" Value="{DynamicResource ThemeErrorTextBrush}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsFinished}" Value="True">
                                     <Setter Property="Text" Value="Export finished" />
-                                    <Setter Property="Foreground" Value="#66BB6A" />
+                                    <Setter Property="Foreground" Value="{DynamicResource ThemeSuccessTextBrush}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -372,13 +372,13 @@
 
                 <TextBlock Grid.Row="0" Grid.Column="4"
                            Text="{Binding SucceededCount, Mode=OneWay, FallbackValue=0}"
-                           FontSize="20" FontWeight="SemiBold" Foreground="#66BB6A" />
+                           FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource ThemeSuccessTextBrush}" />
                 <TextBlock Grid.Row="1" Grid.Column="4" Text="{DynamicResource UI_Succeeded}" FontSize="10"
                            Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
 
                 <TextBlock Grid.Row="0" Grid.Column="5" Margin="5 0 0 0"
                            Text="{Binding FailedCount, Mode=OneWay, FallbackValue=0}"
-                           FontSize="20" FontWeight="SemiBold" Foreground="#EF5350" />
+                           FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource ThemeErrorTextBrush}" />
                 <TextBlock Grid.Row="1" Grid.Column="5" Text="{DynamicResource UI_Failed}" FontSize="10" Margin="5 0 0 0"
                            Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
             </Grid>
@@ -465,7 +465,7 @@
                                                                     <Paragraph Margin="0">
                                                                         <Run Text="{Binding Header, Mode=OneWay}"
                                                                              FontWeight="SemiBold"
-                                                                             Foreground="#EF5350" />
+                                                                             Foreground="{DynamicResource ThemeErrorTextBrush}" />
                                                                         <LineBreak />
                                                                         <Run Text="{Binding Details, Mode=OneWay}"
                                                                              Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />

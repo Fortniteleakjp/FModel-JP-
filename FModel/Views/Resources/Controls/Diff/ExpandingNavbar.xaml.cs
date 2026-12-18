@@ -16,6 +16,8 @@ public partial class ExpandingNavbar
     public event Action<int> LineClicked;
     private bool _isExpanded;
     private const double NavExpandedWidth = 200, NavCollapsedWidth = 36, MarkerHeight = 2;
+    // 目印は MarkerPitch ごとに置き、間を 1px 空ける。隙間なく並べると、変更が散らばったファイルでは一色の塊になる
+    private const double MarkerPitch = 3, MarkerInset = 3;
     private readonly List<LineMeta> _meta = [];
     private HashSet<string> _movedStrings = [];
     private ScrollViewer _editorScroll;
@@ -112,7 +114,18 @@ public partial class ExpandingNavbar
     {
         const double tolerance = 0.5;
         if (Math.Abs(e.PreviousSize.Height - e.NewSize.Height) < tolerance)
+        {
+            // 開閉のアニメーションでは幅だけが変わるので、目印の幅だけ合わせる
+            if (Math.Abs(e.PreviousSize.Width - e.NewSize.Width) >= tolerance)
+            {
+                foreach (var child in MarkerCanvas.Children)
+                {
+                    if (child is Rectangle marker && marker != ScrollIndicator)
+                        marker.Width = MarkerWidth;
+                }
+            }
             return;
+        }
 
         BuildMarkers();
         UpdateScrollIndicator();
@@ -171,6 +184,8 @@ public partial class ExpandingNavbar
         _editorScroll.ScrollToVerticalOffset(newOffset);
     }
 
+    private double MarkerWidth => Math.Max(0, MarkerCanvas.ActualWidth - MarkerInset * 2);
+
     private void BuildMarkers()
     {
         MarkerCanvas.Children.Clear();
@@ -189,7 +204,7 @@ public partial class ExpandingNavbar
 
         // several lines share the same marker row on a canvas only a few hundred pixels tall, so they are
         // collapsed into a single rectangle: a 70k lines file would otherwise spawn 70k framework elements
-        int rows = Math.Max(1, (int) (h / MarkerHeight));
+        int rows = Math.Max(1, (int) (h / MarkerPitch));
         var rowBrush = new Brush[rows];
         var rowRank = new int[rows];
 
@@ -229,13 +244,14 @@ public partial class ExpandingNavbar
 
             var rect = new Rectangle
             {
-                Width = NavExpandedWidth,
+                Width = MarkerWidth,
                 Height = MarkerHeight,
                 Tag = (long) row * TotalLines / rows,
                 Fill = brush
             };
 
-            Canvas.SetTop(rect, row * MarkerHeight);
+            Canvas.SetTop(rect, row * MarkerPitch);
+            Canvas.SetLeft(rect, MarkerInset);
             MarkerCanvas.Children.Add(rect);
         }
 

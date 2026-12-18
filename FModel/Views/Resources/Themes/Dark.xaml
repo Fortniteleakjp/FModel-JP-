@@ -32,4 +32,17 @@
     <!-- 比較ビューアの右端で、いま見ている範囲を示す枠（これまでの色） -->
     <SolidColorBrush x:Key="ThemeDiffScrollIndicatorBrush" Color="#66FFFFFF" />
     <SolidColorBrush x:Key="ThemeDiffScrollIndicatorBorderBrush" Color="#CCFFFFFF" />
+    <!-- 音声プレイヤーのラベル・JSON の折りたたみ記号・About の見出し・画像のプレビュー・成功/失敗/警告の文字・検索で一致した文字（これまでの色） -->
+    <SolidColorBrush x:Key="ThemeAudioLabelBrush" Color="#E5C07B" />
+    <SolidColorBrush x:Key="ThemeFoldingMarkerBrush" Color="#262630" />
+    <SolidColorBrush x:Key="ThemeFoldingMarkerBackgroundBrush" Color="#262630" />
+    <SolidColorBrush x:Key="ThemeSelectedFoldingMarkerBrush" Color="#808080" />
+    <SolidColorBrush x:Key="ThemeSelectedFoldingMarkerBackgroundBrush" Color="#2A2B34" />
+    <SolidColorBrush x:Key="ThemeHeadingBrush" Color="#9DA3DD" />
+    <SolidColorBrush x:Key="ThemeImagePreviewBrush" Color="#272833" />
+    <SolidColorBrush x:Key="ThemeImagePreviewBorderBrush" Color="#525463" />
+    <SolidColorBrush x:Key="ThemeSuccessTextBrush" Color="#66BB6A" />
+    <SolidColorBrush x:Key="ThemeErrorTextBrush" Color="#EF5350" />
+    <SolidColorBrush x:Key="ThemeWarningTextBrush" Color="#FFA726" />
+    <SolidColorBrush x:Key="ThemeSearchMatchBrush" Color="#E879F9" />
 </ResourceDictionary>

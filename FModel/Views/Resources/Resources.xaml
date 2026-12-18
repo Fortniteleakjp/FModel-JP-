@@ -2287,7 +2287,7 @@
         </Setter>
         <Setter Property="ProgressLineBrush" Value="Brown" />
         <Setter Property="TickBrush" Value="#7F848E" />
-        <Setter Property="TimeBrush" Value="#DAE5F2" />
+        <Setter Property="TimeBrush" Value="{DynamicResource ThemeTextBrush}" />
         <Setter Property="MousePositionBrush" Value="Brown" />
         <Setter Property="Height" Value="25" />
         <Setter Property="Position" Value="0" />
@@ -2325,7 +2325,7 @@
 
     <Style TargetType="{x:Type audioControls:SpectrumAnalyzer}">
         <Setter Property="FrequencyBarCount" Value="75" />
-        <Setter Property="FrequencyBarBorderBrush" Value="#DAE5F2" />
+        <Setter Property="FrequencyBarBorderBrush" Value="{DynamicResource ThemeTextBrush}" />
         <Setter Property="FrequencyBarBrush">
             <Setter.Value>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1" >
@@ -2356,8 +2356,8 @@
         <Setter Property="HorizontalAlignment" Value="Right" />
         <Setter Property="Margin" Value="0 15 15 0" />
         <Setter Property="Source" Value="{Binding AudioPlayer}" />
-        <Setter Property="TimeForeground" Value="#DAE5F2" />
-        <Setter Property="LabelForeground" Value="#E5C07B" />
+        <Setter Property="TimeForeground" Value="{DynamicResource ThemeTextBrush}" />
+        <Setter Property="LabelForeground" Value="{DynamicResource ThemeAudioLabelBrush}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type audioControls:Timeclock}">
@@ -2389,10 +2389,11 @@
     </Style>
 
     <Style TargetType="{x:Type folding:FoldingMargin}">
-        <Setter Property="FoldingMarkerBrush" Value="#262630" />
-        <Setter Property="FoldingMarkerBackgroundBrush" Value="#262630" />
-        <Setter Property="SelectedFoldingMarkerBrush" Value="#808080" />
-        <Setter Property="SelectedFoldingMarkerBackgroundBrush" Value="#2A2B34" />
+        <!-- 色はテーマに置く（ホワイトのエディターでダークの濃い四角にならないように） -->
+        <Setter Property="FoldingMarkerBrush" Value="{DynamicResource ThemeFoldingMarkerBrush}" />
+        <Setter Property="FoldingMarkerBackgroundBrush" Value="{DynamicResource ThemeFoldingMarkerBackgroundBrush}" />
+        <Setter Property="SelectedFoldingMarkerBrush" Value="{DynamicResource ThemeSelectedFoldingMarkerBrush}" />
+        <Setter Property="SelectedFoldingMarkerBackgroundBrush" Value="{DynamicResource ThemeSelectedFoldingMarkerBackgroundBrush}" />
     </Style>
 
     <!-- Just to keep border color during toggle -->

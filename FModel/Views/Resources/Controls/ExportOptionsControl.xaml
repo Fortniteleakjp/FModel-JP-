@@ -201,10 +201,10 @@
                 <Viewbox Grid.Column="0" Height="{Binding Height, RelativeSource={RelativeSource AncestorType=Border}}"
                          Margin="0 0 10 0" VerticalAlignment="Center">
                     <Canvas Width="24" Height="24">
-                        <Path Fill="#FFA726" Data="{StaticResource WarningIcon}" />
+                        <Path Fill="{DynamicResource ThemeWarningTextBrush}" Data="{StaticResource WarningIcon}" />
                     </Canvas>
                 </Viewbox>
-                <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="#FFA726">
+                <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource ThemeWarningTextBrush}">
                     <Run FontWeight="Bold" Text="{DynamicResource UI_NaniteMeshesAreSlowerToExport}" />
                     <LineBreak />
                     <Run Text="{DynamicResource UI_ItIsNotRecommendedForWorld}" />
@@ -212,7 +212,7 @@
                 <Viewbox Grid.Column="2" Height="{Binding Height, RelativeSource={RelativeSource AncestorType=Border}}"
                          Margin="10 0 0 0" VerticalAlignment="Center">
                     <Canvas Width="24" Height="24">
-                        <Path Fill="#FFA726" Data="{StaticResource WarningIcon}" />
+                        <Path Fill="{DynamicResource ThemeWarningTextBrush}" Data="{StaticResource WarningIcon}" />
                     </Canvas>
                 </Viewbox>
             </Grid>
