@@ -75,8 +75,8 @@
         {
           "type": "Added",
           "text": {
-            "en": "Settings: \"App Theme\" chooses between the existing Dark theme and a new White theme, applied as soon as the settings are saved. The editor, log, links, game paths and icons follow the theme, and syntax highlighting keeps its hues but is darker on White. On White, explorer tiles are light gray so they stand out from the background, and bright icons such as yellow ones are darkened. Menu icons, the breadcrumb, the added, removed and modified lines of the Diff Viewer, the added, modified and removed colors in Changed Files and the change marks follow the theme too, and the icons of files already shown change color when the theme is switched.",
-            "ja": "設定: 「アプリのテーマ」で、これまでのダークと新しいホワイトを選べるようにしました。保存するとすぐ切り替わります。エディター・ログ・リンク・ゲームのパス・アイコンの色もテーマに合わせ、構文ハイライトはホワイトでは色合いを変えずに暗くします。ホワイトでは、エクスプローラーのタイルを白い背景と見分けられる薄いグレーにし、黄色などの明るいアイコンは見える暗さにします。メニューのアイコン、パンくずリスト、比較ビューアの追加・削除・変更の行、「変更されたファイル」の追加・変更・削除の文字色、追加・変更の印もテーマに合わせ、切り替えたときは表示中のファイルのアイコンの色も変わります。"
+            "en": "Settings: \"App Theme\" chooses between the existing Dark theme and a new White theme, applied as soon as the settings are saved. The editor, log, links, game paths and icons follow the theme, and syntax highlighting keeps its hues but is darker on White. On White, explorer tiles are light gray so they stand out from the background, and bright icons such as yellow ones are darkened. Menu icons, the breadcrumb, the added, removed and modified lines of the Diff Viewer, the added, modified and removed colors in Changed Files and the change marks follow the theme too, and the icons of files already shown change color when the theme is switched. The audio player's time, labels and spectrum outline, the fold markers of the JSON view, the headings of About, the Image Merger preview, the succeeded and failed counts of the export session, the Nanite warning of the export options and the matched part of search results are also readable on White.",
+            "ja": "設定: 「アプリのテーマ」で、これまでのダークと新しいホワイトを選べるようにしました。保存するとすぐ切り替わります。エディター・ログ・リンク・ゲームのパス・アイコンの色もテーマに合わせ、構文ハイライトはホワイトでは色合いを変えずに暗くします。ホワイトでは、エクスプローラーのタイルを白い背景と見分けられる薄いグレーにし、黄色などの明るいアイコンは見える暗さにします。メニューのアイコン、パンくずリスト、比較ビューアの追加・削除・変更の行、「変更されたファイル」の追加・変更・削除の文字色、追加・変更の印もテーマに合わせ、切り替えたときは表示中のファイルのアイコンの色も変わります。音声プレイヤーの時間・ラベル・スペクトラムの枠、JSON 表示の折りたたみ記号、About の見出し、画像結合のプレビュー、エクスポートセッションの成功・失敗の数、エクスポート設定の Nanite の警告、検索で一致した文字も、ホワイトで読める色にしています。"
           }
         },
         {
@@ -217,6 +217,13 @@
           "text": {
             "en": "The \"All (New)\" loading mode listed a file once per archive when the same path was in several archives. Only the one with the highest read order, the one opened by path, is listed now.",
             "ja": "読み込みモード「All (New)」で、同じパスのファイルが複数のアーカイブに入っていると、アーカイブの数だけ一覧に並ぶ問題を修正しました。読み込み優先度がいちばん高いもの（パスを指定して開いたときに使われるもの）だけを表示します。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "Diff Viewer: with changes spread over the whole file, the markers on the right ran together into one solid block of color. They are now drawn with a gap between them and follow the width of the panel when it opens or closes.",
+            "ja": "比較ビューア: 変更がファイル全体に散らばっていると、右端の目印がつながって一色の塊になる問題を修正しました。目印の間を空けて描き、パネルを開閉したときの幅にも合わせます。"
           }
         }
       ]
