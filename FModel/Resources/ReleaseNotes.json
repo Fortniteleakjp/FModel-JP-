@@ -75,8 +75,8 @@
         {
           "type": "Added",
           "text": {
-            "en": "Settings: \"App Theme\" chooses between the existing Dark theme and a new White theme, applied as soon as the settings are saved. The editor, log, links, game paths and icons follow the theme, and syntax highlighting keeps its hues but is darker on White.",
-            "ja": "設定: 「アプリのテーマ」で、これまでのダークと新しいホワイトを選べるようにしました。保存するとすぐ切り替わります。エディター・ログ・リンク・ゲームのパス・アイコンの色もテーマに合わせ、構文ハイライトはホワイトでは色合いを変えずに暗くします。"
+            "en": "Settings: \"App Theme\" chooses between the existing Dark theme and a new White theme, applied as soon as the settings are saved. The editor, log, links, game paths and icons follow the theme, and syntax highlighting keeps its hues but is darker on White. On White, explorer tiles are light gray so they stand out from the background, and bright icons such as yellow ones are darkened. Menu icons, the breadcrumb, the added, removed and modified lines of the Diff Viewer, the added, modified and removed colors in Changed Files and the change marks follow the theme too, and the icons of files already shown change color when the theme is switched.",
+            "ja": "設定: 「アプリのテーマ」で、これまでのダークと新しいホワイトを選べるようにしました。保存するとすぐ切り替わります。エディター・ログ・リンク・ゲームのパス・アイコンの色もテーマに合わせ、構文ハイライトはホワイトでは色合いを変えずに暗くします。ホワイトでは、エクスプローラーのタイルを白い背景と見分けられる薄いグレーにし、黄色などの明るいアイコンは見える暗さにします。メニューのアイコン、パンくずリスト、比較ビューアの追加・削除・変更の行、「変更されたファイル」の追加・変更・削除の文字色、追加・変更の印もテーマに合わせ、切り替えたときは表示中のファイルのアイコンの色も変わります。"
           }
         },
         {
