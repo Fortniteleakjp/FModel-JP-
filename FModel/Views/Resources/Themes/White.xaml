@@ -57,4 +57,7 @@
     <SolidColorBrush x:Key="ThemeModifiedBadgeForegroundBrush" Color="#7D4E00" />
     <!-- メインウインドウのメニューのアイコン。白い地で見えるよう文字に近い色 -->
     <SolidColorBrush x:Key="ThemeMenuIconBrush" Color="#57606A" />
+    <!-- パンくずリストの項目にマウスを乗せたとき -->
+    <SolidColorBrush x:Key="ThemeBreadcrumbHoverBrush" Color="#E3E8ED" />
+    <SolidColorBrush x:Key="ThemeBreadcrumbHoverBorderBrush" Color="#8C959F" />
 </ResourceDictionary>

@@ -59,24 +59,27 @@ public partial class Breadcrumb
                     Height = 24,
                     Children =
                     {
-                        new Path
-                        {
-                            Fill = Application.Current.TryFindResource("NeutralBrush") as Brush ?? Brushes.White,
-                            Data = Geometry.Parse(NavigateNext),
-                            Opacity = 0.6
-                        }
+                        CreateArrow()
                     }
                 }
             });
         }
     }
 
+    private static Path CreateArrow()
+    {
+        var arrow = new Path { Data = Geometry.Parse(NavigateNext), Opacity = 0.6 };
+        arrow.SetResourceReference(Shape.FillProperty, "NeutralBrush"); // テーマを切り替えても追従する
+        return arrow;
+    }
+
+    // マウスを乗せたときの色はテーマに置く（ダーク用の色のままだと、ホワイトで濃い四角になる）
     private void OnMouseEnter(object sender, MouseEventArgs e)
     {
         if (sender is Border border)
         {
-            border.BorderBrush = new SolidColorBrush(Color.FromRgb(127, 127, 144));
-            border.Background = new SolidColorBrush(Color.FromRgb(72, 73, 92));
+            border.SetResourceReference(Border.BorderBrushProperty, "ThemeBreadcrumbHoverBorderBrush");
+            border.SetResourceReference(Border.BackgroundProperty, "ThemeBreadcrumbHoverBrush");
         }
     }
 
