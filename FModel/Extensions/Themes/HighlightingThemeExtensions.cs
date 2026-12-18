@@ -42,16 +42,16 @@ public static class HighlightingThemeExtensions
     }
 
     // ホワイトのテーマでは、明るすぎる色を白い背景で読める明るさまで落とす（色合いは変えない）
-    private static Color ForTheme(Color color)
+    public static Color ForTheme(Color color, double maxLuminance = 0.40)
     {
         if (UserSettings.Default.Theme != ETheme.White)
             return color;
 
         var luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255;
-        if (luminance <= 0.40)
+        if (luminance <= maxLuminance)
             return color;
 
-        var scale = 0.40 / luminance;
+        var scale = maxLuminance / luminance;
         return Color.FromArgb(color.A, (byte) (color.R * scale), (byte) (color.G * scale), (byte) (color.B * scale));
     }
 

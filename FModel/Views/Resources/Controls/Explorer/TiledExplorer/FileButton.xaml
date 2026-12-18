@@ -11,7 +11,7 @@
              xmlns:converters="clr-namespace:FModel.Views.Resources.Converters"
              xmlns:adonisUi="clr-namespace:AdonisUI;assembly=AdonisUI"
              Width="128" Height="192"
-             Background="{DynamicResource {x:Static adonisUi:Brushes.Layer4BackgroundBrush}}">
+             Background="{DynamicResource ThemeFileTileBrush}">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -19,7 +19,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Height="128" Background="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}">
+        <Grid Grid.Row="0" Height="128" Background="{DynamicResource ThemeThumbnailBrush}">
             <Image x:Name="Preview" Stretch="Uniform" Source="{Binding PreviewImage}"
                    controls:ImageAnimation.Frames="{Binding PreviewImage.(controls:ImageAnimation.Frames)}" />
             <Path x:Name="FallbackIcon" Stretch="Uniform" IsHitTestVisible="False">

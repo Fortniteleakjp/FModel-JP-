@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
+using FModel.Extensions.Themes;
 
 namespace FModel.Views.Resources.Converters;
 
@@ -135,7 +136,17 @@ public class FileToGeometryConverter : IMultiValueConverter
         if (targetType == typeof(Geometry))
             return Application.Current.FindResource(geometryOverride ?? geometry) as Geometry;
         if (targetType == typeof(Brush))
-            return Application.Current.FindResource(brushOverride ?? brush) as Brush;
+        {
+            var fill = Application.Current.FindResource(brushOverride ?? brush) as Brush;
+            // ホワイトのテーマでは、黄色などの明るいアイコンを白い背景で見える暗さにする
+            if (fill is SolidColorBrush solid && HighlightingThemeExtensions.ForTheme(solid.Color, 0.55) is var color && color != solid.Color)
+            {
+                var themed = new SolidColorBrush(color);
+                themed.Freeze();
+                return themed;
+            }
+            return fill;
+        }
 
         return null;
     }

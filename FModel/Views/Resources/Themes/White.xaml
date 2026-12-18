@@ -39,5 +39,9 @@
     <SolidColorBrush x:Key="ThemeHexBrush" Color="#BC4C00" />
     <SolidColorBrush x:Key="ThemeHintBrush" Color="#57606A" />
     <SolidColorBrush x:Key="ThemeNodeBorderBrush" Color="#D0D7DE" />
+    <!-- エクスプローラーのタイル。白い背景と見分けられるよう、少しグレーにする -->
+    <SolidColorBrush x:Key="ThemeFileTileBrush" Color="#EEF1F4" />
+    <SolidColorBrush x:Key="ThemeFolderTileBrush" Color="#EEF1F4" />
+    <SolidColorBrush x:Key="ThemeThumbnailBrush" Color="#E1E6EB" />
     <SolidColorBrush x:Key="NeutralBrush" Color="#57606A" />
 </ResourceDictionary>

@@ -8,5 +8,8 @@
     <SolidColorBrush x:Key="ThemeHexBrush" Color="PeachPuff" />
     <SolidColorBrush x:Key="ThemeHintBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer1InteractionForegroundColor}}" />
     <SolidColorBrush x:Key="ThemeNodeBorderBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="ThemeFileTileBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer4BackgroundColor}}" />
+    <SolidColorBrush x:Key="ThemeFolderTileBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer2BackgroundColor}}" />
+    <SolidColorBrush x:Key="ThemeThumbnailBrush" Color="{DynamicResource {x:Static adonisUi:Colors.Layer3BorderColor}}" />
     <SolidColorBrush x:Key="NeutralBrush" Color="White" />
 </ResourceDictionary>

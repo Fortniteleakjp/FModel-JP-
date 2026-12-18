@@ -10,7 +10,7 @@
              xmlns:adonisUi="clr-namespace:AdonisUI;assembly=AdonisUI"
              Width="128" Height="192"
              Padding="5"
-             Background="{DynamicResource {x:Static adonisUi:Brushes.Layer2BackgroundBrush}}">
+             Background="{DynamicResource ThemeFolderTileBrush}">
     <Grid VerticalAlignment="Center">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
