@@ -353,26 +353,41 @@
     </Style>
 
     <!-- 前のビルドから追加・変更されたファイルとフォルダーに付ける印。ChangeKind が無ければ出さない -->
-    <!-- 小さい文字は Ideal だとにじむので Display で描く。明るい地に濃い文字で、どちらのテーマでも読めるようにする -->
-    <Style x:Key="ChangeBadgeStyle" TargetType="TextBlock">
+    <!-- 淡い地・濃い文字・同系色の枠の角丸。地を不透明にして、選択中の行やサムネイルの上でも読めるようにする。色はテーマに置く -->
+    <Style x:Key="ChangeBadgeStyle" TargetType="ContentControl">
         <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="IsHitTestVisible" Value="False" />
         <Setter Property="Margin" Value="6 0 0 0" />
-        <Setter Property="Padding" Value="5 1" />
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="#1F2328" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
         <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="3" Padding="5 0 5 1" SnapsToDevicePixels="True">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
         <Style.Triggers>
             <DataTrigger Binding="{Binding ChangeKind}" Value="added">
                 <Setter Property="Visibility" Value="Visible" />
-                <Setter Property="Background" Value="#6CC070" />
-                <Setter Property="Text" Value="{DynamicResource UI_ChangedFiles_Added}" />
+                <Setter Property="Content" Value="{DynamicResource UI_ChangedFiles_Added}" />
+                <Setter Property="Background" Value="{DynamicResource ThemeAddedBadgeBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ThemeAddedBadgeBorderBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ThemeAddedBadgeForegroundBrush}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding ChangeKind}" Value="modified">
                 <Setter Property="Visibility" Value="Visible" />
-                <Setter Property="Background" Value="#E3B341" />
-                <Setter Property="Text" Value="{DynamicResource UI_ChangedFiles_Modified}" />
+                <Setter Property="Content" Value="{DynamicResource UI_ChangedFiles_Modified}" />
+                <Setter Property="Background" Value="{DynamicResource ThemeModifiedBadgeBackgroundBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ThemeModifiedBadgeBorderBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource ThemeModifiedBadgeForegroundBrush}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -475,7 +490,7 @@
                                     </ToolTip>
                                 </TextBlock.ToolTip>
                             </TextBlock>
-                            <TextBlock Style="{StaticResource ChangeBadgeStyle}" />
+                            <ContentControl Style="{StaticResource ChangeBadgeStyle}" />
                         </StackPanel>
                     </Grid>
                     <DataTemplate.Triggers>

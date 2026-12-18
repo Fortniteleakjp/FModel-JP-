@@ -17,4 +17,13 @@
     <SolidColorBrush x:Key="ThemeAddedTextBrush" Color="#6CC070" />
     <SolidColorBrush x:Key="ThemeModifiedTextBrush" Color="#E3B341" />
     <SolidColorBrush x:Key="ThemeRemovedTextBrush" Color="#F0787A" />
+    <!-- 追加・変更の印（地・枠・文字） -->
+    <SolidColorBrush x:Key="ThemeAddedBadgeBackgroundBrush" Color="#1D3A28" />
+    <SolidColorBrush x:Key="ThemeAddedBadgeBorderBrush" Color="#2EA043" />
+    <SolidColorBrush x:Key="ThemeAddedBadgeForegroundBrush" Color="#7EE787" />
+    <SolidColorBrush x:Key="ThemeModifiedBadgeBackgroundBrush" Color="#3B3120" />
+    <SolidColorBrush x:Key="ThemeModifiedBadgeBorderBrush" Color="#BB8009" />
+    <SolidColorBrush x:Key="ThemeModifiedBadgeForegroundBrush" Color="#F2CC60" />
+    <!-- メインウインドウのメニューのアイコン -->
+    <SolidColorBrush x:Key="ThemeMenuIconBrush" Color="White" />
 </ResourceDictionary>

@@ -79,7 +79,7 @@
                     </Style>
                 </ContentPresenter.Style>
             </ContentPresenter>
-            <TextBlock HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5" Style="{StaticResource ChangeBadgeStyle}" />
+            <ContentControl HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5" Style="{StaticResource ChangeBadgeStyle}" />
         </Grid>
 
         <Rectangle Grid.Row="1" Fill="{Binding Fill, ElementName=FallbackIcon, FallbackValue=Red}" />

@@ -25,23 +25,24 @@
         </TaskbarItemInfo>
     </Window.TaskbarItemInfo>
     <Window.Resources>
+        <!-- メニューとステータスバーの両方で使う。ステータスバーでは ThemeMenuIconBrush を白に差し替える -->
         <Canvas x:Key="ExportSessionIcon" x:Shared="False" Width="24" Height="24">
-            <Path Stroke="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}"
+            <Path Stroke="{DynamicResource ThemeMenuIconBrush}"
                   StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                   Data="M12 21l-8 -4.5v-9l8 -4.5l8 4.5v4.5" />
-            <Path Stroke="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}"
+            <Path Stroke="{DynamicResource ThemeMenuIconBrush}"
                   StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                   Data="M12 12l8 -4.5" />
-            <Path Stroke="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}"
+            <Path Stroke="{DynamicResource ThemeMenuIconBrush}"
                   StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                   Data="M12 12v9" />
-            <Path Stroke="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}"
+            <Path Stroke="{DynamicResource ThemeMenuIconBrush}"
                   StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                   Data="M12 12l-8 -4.5" />
-            <Path Stroke="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}"
+            <Path Stroke="{DynamicResource ThemeMenuIconBrush}"
                   StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                   Data="M15 18h7" />
-            <Path Stroke="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}"
+            <Path Stroke="{DynamicResource ThemeMenuIconBrush}"
                   StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                   Data="M19 15l3 3l-3 3" />
         </Canvas>
@@ -157,7 +158,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource MeshIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource MeshIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -173,7 +174,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource AudioIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource AudioIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -182,7 +183,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource ListIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource ListIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -191,7 +192,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource SearchIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource SearchIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -200,7 +201,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource ImageMergerIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource ImageMergerIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -209,7 +210,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource ImageMergerIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource ImageMergerIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -225,7 +226,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource GiftIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource GiftIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -234,7 +235,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource NoteIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource NoteIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -243,7 +244,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource BugIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource BugIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -252,7 +253,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource DiscordIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource DiscordIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -261,7 +262,7 @@
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.AccentForegroundBrush}}" Data="{StaticResource InfoIcon}" />
+                                    <Path Fill="{DynamicResource ThemeMenuIconBrush}" Data="{StaticResource InfoIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </MenuItem.Icon>
@@ -980,6 +981,10 @@
                                 HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Center"
                                 Command="{Binding MenuCommand}" CommandParameter="Views_ExportSession">
+                            <Button.Resources>
+                                <!-- ステータスバーは青い地なので、アイコンはテーマによらず白 -->
+                                <SolidColorBrush x:Key="ThemeMenuIconBrush" Color="White" />
+                            </Button.Resources>
                             <Button.Style>
                                 <Style TargetType="Button"
                                        BasedOn="{StaticResource StatusBarButton}">
