@@ -12,8 +12,15 @@
         {
           "type": "Added",
           "text": {
-            "en": "Changed files (Fortnite): \"Changed Files\" in the menu bar (Ctrl+Shift+D) lists the files added, modified and removed since the previous build, from FLJP API. Select a file to see its changed lines (for binary config files such as BinaryConfig.ini, the strings added, removed and moved; for translations (.locres), the strings added, changed and removed by key; for assets, the values changed by export and property in the JSON parsed with CUE4Parse; for other binary files, the size change and what kind of file it is), filter by kind and path, double-click to go to the file, compare it side by side, copy the paths, or rebuild the package tree with only the listed files.",
-            "ja": "変更されたファイルの一覧（Fortnite）: メニューバーの「変更されたファイル」（Ctrl+Shift+D）で、一つ前のビルドから追加・変更・削除されたファイルを一覧できます（FLJP API から取得）。ファイルを選ぶと変わった行を表示します（BinaryConfig.ini などのバイナリの設定ファイルは増えた・無くなった・移動した文字列を、翻訳ファイル（.locres）はキーごとに追加・変更・削除された文字列を、アセットは CUE4Parse で JSON にしたものをエクスポートとプロパティごとに比べた値の前と後を、そのほかのバイナリは大きさの変化とどういうファイルかを表示します）。種類とパスでの絞り込み、ダブルクリックでファイルへ移動、左右に並べた比較、パスのコピー、表示中のファイルだけでパッケージのツリーを作り直すことができます。"
+            "en": "Changed files (Fortnite): \"Changed Files\" in the menu bar (Ctrl+Shift+D) lists the files added, modified and removed since the previous build, from FLJP API. Select a file to see its changed lines (for binary config files such as BinaryConfig.ini, the strings added, removed and moved; for translations (.locres), the strings added, changed and removed by key; for assets, the values changed by export and property in the JSON parsed with CUE4Parse; for other binary files, the size change and what kind of file it is), filter by kind and path, double-click to go to the file, compare it side by side, copy the paths, or rebuild the package tree with only the listed files. \"Folders\" shows them by folder like the package tree, each folder with its number of files and whether they were added, modified or removed (modified when mixed); the kind and path filters apply to it too.",
+            "ja": "変更されたファイルの一覧（Fortnite）: メニューバーの「変更されたファイル」（Ctrl+Shift+D）で、一つ前のビルドから追加・変更・削除されたファイルを一覧できます（FLJP API から取得）。ファイルを選ぶと変わった行を表示します（BinaryConfig.ini などのバイナリの設定ファイルは増えた・無くなった・移動した文字列を、翻訳ファイル（.locres）はキーごとに追加・変更・削除された文字列を、アセットは CUE4Parse で JSON にしたものをエクスポートとプロパティごとに比べた値の前と後を、そのほかのバイナリは大きさの変化とどういうファイルかを表示します）。種類とパスでの絞り込み、ダブルクリックでファイルへ移動、左右に並べた比較、パスのコピー、表示中のファイルだけでパッケージのツリーを作り直すことができます。「フォルダー分け」で、パッケージのツリーと同じようにフォルダーごとに表示でき、フォルダーには中のファイル数と、追加・変更・削除のどれか（混ざっていれば変更）を出します。種類とパスでの絞り込みはフォルダー分けにもかかります。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
+            "en": "Changed files (Fortnite): after loading, files and folders added or modified since the previous build are marked in the package tree, the file list and the asset explorer, from FLJP API. A folder is marked as added when every file in it was added, otherwise as modified. Loading is not affected when the list can't be fetched.",
+            "ja": "変更されたファイルの印（Fortnite）: 読み込み後に FLJP API から変更の一覧を取得し、一つ前のビルドから追加・変更されたファイルとフォルダーに、左のツリー・ファイルの一覧・アセットエクスプローラーで「追加」「変更」の印を付けます。フォルダーは、中のファイルがすべて追加なら「追加」、それ以外は「変更」になります。取得できなくても読み込みには影響しません。"
           }
         },
         {
