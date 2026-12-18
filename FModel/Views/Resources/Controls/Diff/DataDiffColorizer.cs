@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using DiffPlex;
 using DiffPlex.DiffBuilder.Model;
+using FModel.Settings;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Rendering;
 
@@ -11,14 +12,44 @@ namespace FModel.Views.Resources.Controls.Diff;
 
 public partial class DataDiffViewer
 {
+    /// <summary>
+    /// 行の背景の色。ダークは濃い地、ホワイトは淡い地にして、どちらでも上の文字が読めるようにする。
+    /// 右端の目印（ExpandingNavbar）は細い線なので、テーマによらず濃い色（*Marker）を使う
+    /// </summary>
     public static class DiffColors
     {
-        public static readonly Brush Insert = new SolidColorBrush(Color.FromRgb(50, 90, 30));
-        public static readonly Brush Delete = new SolidColorBrush(Color.FromRgb(140, 50, 50));
-        public static readonly Brush Modify = new SolidColorBrush(Color.FromRgb(110, 100, 70));
-        public static readonly Brush Move = new SolidColorBrush(Color.FromRgb(70, 100, 155));
-        public static readonly Brush CharDiff = new SolidColorBrush(Color.FromRgb(160, 140, 90));
+        private static readonly Brush _darkInsert = Frozen(50, 90, 30);
+        private static readonly Brush _darkDelete = Frozen(140, 50, 50);
+        private static readonly Brush _darkModify = Frozen(110, 100, 70);
+        private static readonly Brush _darkMove = Frozen(70, 100, 155);
+        private static readonly Brush _darkCharDiff = Frozen(160, 140, 90);
+
+        private static readonly Brush _whiteInsert = Frozen(0xDA, 0xFB, 0xE1);
+        private static readonly Brush _whiteDelete = Frozen(0xFF, 0xE0, 0xDE);
+        private static readonly Brush _whiteModify = Frozen(0xFF, 0xF5, 0xCC);
+        private static readonly Brush _whiteMove = Frozen(0xDD, 0xEB, 0xFF);
+        private static readonly Brush _whiteCharDiff = Frozen(0xF5, 0xD6, 0x8B);
+
+        private static bool IsWhite => UserSettings.Default.Theme == ETheme.White;
+
+        public static Brush Insert => IsWhite ? _whiteInsert : _darkInsert;
+        public static Brush Delete => IsWhite ? _whiteDelete : _darkDelete;
+        public static Brush Modify => IsWhite ? _whiteModify : _darkModify;
+        public static Brush Move => IsWhite ? _whiteMove : _darkMove;
+        public static Brush CharDiff => IsWhite ? _whiteCharDiff : _darkCharDiff;
         public static readonly Brush Transparent = Brushes.Transparent;
+
+        public static Brush InsertMarker => _darkInsert;
+        public static Brush DeleteMarker => _darkDelete;
+        public static Brush ModifyMarker => _darkModify;
+        public static Brush MoveMarker => _darkMove;
+
+        private static Brush Frozen(byte r, byte g, byte b)
+        {
+            var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+            brush.Freeze();
+            return brush;
+        }
     }
 
     public class DiffAlignment(List<string> l, List<string> r, List<LineMeta> m)
@@ -125,12 +156,13 @@ public partial class DataDiffViewer
             }
         }
 
-        public static DrawingBrush CreateGapBrush()
+        // 片側にしか無い行の空いたところに引く斜線。ホワイトでは薄くする
+        public static DrawingBrush CreateGapBrush(bool white)
         {
-            var background = new SolidColorBrush(Color.FromArgb(120, 60, 60, 60));
+            var background = new SolidColorBrush(white ? Color.FromArgb(40, 140, 150, 160) : Color.FromArgb(120, 60, 60, 60));
             var line = new GeometryDrawing(
                 null,
-                new Pen(new SolidColorBrush(Color.FromArgb(180, 100, 100, 100)), 1),
+                new Pen(new SolidColorBrush(white ? Color.FromArgb(110, 160, 170, 180) : Color.FromArgb(180, 100, 100, 100)), 1),
                 new GeometryGroup
                 {
                     Children = { new LineGeometry(new Point(0, 0), new Point(4, 4)) }
@@ -156,7 +188,8 @@ public partial class DataDiffViewer
         }
     }
 
-    private static readonly DrawingBrush _gapBrush = DataDiffColorizer.CreateGapBrush();
+    private static readonly DrawingBrush _darkGapBrush = DataDiffColorizer.CreateGapBrush(white: false);
+    private static readonly DrawingBrush _whiteGapBrush = DataDiffColorizer.CreateGapBrush(white: true);
     public class GapWidthBackgroundRenderer(Dictionary<int, double> gapLineToWidth)
         : IBackgroundRenderer
     {
@@ -183,7 +216,7 @@ public partial class DataDiffViewer
                            - textView.VerticalOffset;
 
                 var rect = new Rect(new Point(x, y), new Size(width, textLine.Height));
-                drawingContext.DrawRectangle(_gapBrush, null, rect);
+                drawingContext.DrawRectangle(UserSettings.Default.Theme == ETheme.White ? _whiteGapBrush : _darkGapBrush, null, rect);
             }
         }
     }

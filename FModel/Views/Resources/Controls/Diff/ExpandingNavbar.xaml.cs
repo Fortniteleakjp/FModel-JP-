@@ -205,14 +205,14 @@ public partial class ExpandingNavbar
             // the most meaningful change of a row wins the color it is drawn with
             var (brush, rank) = piece.Type switch
             {
-                ChangeType.Modified => (DiffColors.Modify, 3),
-                ChangeType.Deleted => (DiffColors.Delete, 2),
-                ChangeType.Inserted => (DiffColors.Insert, 1),
+                ChangeType.Modified => (DiffColors.ModifyMarker, 3),
+                ChangeType.Deleted => (DiffColors.DeleteMarker, 2),
+                ChangeType.Inserted => (DiffColors.InsertMarker, 1),
                 _ => (Brushes.Gray, 1)
             };
 
             if (piece.Type == ChangeType.Inserted && !string.IsNullOrEmpty(piece.Text) && _movedStrings.Contains(piece.Text))
-                brush = DiffColors.Move;
+                brush = DiffColors.MoveMarker;
 
             int row = (int) Math.Min(rows - 1L, (long) i * rows / TotalLines);
             if (rowBrush[row] != null && rank <= rowRank[row])

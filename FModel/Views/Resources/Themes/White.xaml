@@ -60,4 +60,7 @@
     <!-- パンくずリストの項目にマウスを乗せたとき -->
     <SolidColorBrush x:Key="ThemeBreadcrumbHoverBrush" Color="#E3E8ED" />
     <SolidColorBrush x:Key="ThemeBreadcrumbHoverBorderBrush" Color="#8C959F" />
+    <!-- 比較ビューアの右端で、いま見ている範囲を示す枠 -->
+    <SolidColorBrush x:Key="ThemeDiffScrollIndicatorBrush" Color="#331F2328" />
+    <SolidColorBrush x:Key="ThemeDiffScrollIndicatorBorderBrush" Color="#991F2328" />
 </ResourceDictionary>

@@ -72,8 +72,8 @@
                                Height="20"
                                RadiusX="3"
                                RadiusY="3"
-                               Fill="#66FFFFFF"
-                               Stroke="#CCFFFFFF"
+                               Fill="{DynamicResource ThemeDiffScrollIndicatorBrush}"
+                               Stroke="{DynamicResource ThemeDiffScrollIndicatorBorderBrush}"
                                StrokeThickness="1"
                                Visibility="Collapsed" />
                 </Canvas>
