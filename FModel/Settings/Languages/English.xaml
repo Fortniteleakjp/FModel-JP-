@@ -26,6 +26,7 @@
     <system:String x:Key="UI_ChangedFiles">Changed Files</system:String>
     <system:String x:Key="UI_ChangedFiles_ToolTip">Files added, modified and removed since the previous build (Ctrl+Shift+D)</system:String>
     <system:String x:Key="UI_ChangedFiles_Filter">Filter by path...</system:String>
+    <system:String x:Key="UI_ChangedFiles_TreeView">Folders</system:String>
     <system:String x:Key="UI_ChangedFiles_Added">Added</system:String>
     <system:String x:Key="UI_ChangedFiles_Modified">Modified</system:String>
     <system:String x:Key="UI_ChangedFiles_Removed">Removed</system:String>

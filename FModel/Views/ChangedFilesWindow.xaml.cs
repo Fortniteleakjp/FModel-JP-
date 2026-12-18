@@ -56,6 +56,19 @@ public partial class ChangedFilesWindow
 
     private void OnItemDoubleClick(object sender, MouseButtonEventArgs e) => OnGotoClick(sender, e);
 
+    private void OnTreeSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (e.NewValue is ChangedFileItem item)
+            _viewModel.SelectedItem = item;
+    }
+
+    // フォルダーのダブルクリックは開閉だけにする
+    private void OnTreeDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (ChangedFilesTree.SelectedItem is ChangedFileItem)
+            OnGotoClick(sender, e);
+    }
+
     private void OnGotoClick(object sender, RoutedEventArgs e)
     {
         if (_viewModel.SelectedItem?.Asset is not { } entry)

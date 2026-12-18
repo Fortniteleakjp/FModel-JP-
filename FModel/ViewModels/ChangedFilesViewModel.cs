@@ -55,6 +55,52 @@ public class ChangedFileItem
 /// <summary>種類の絞り込みボタン 1 つ分。<see cref="Kind"/> が null なら「すべて」</summary>
 public record ChangedFileKindFilter(string Kind, string Text, int Count);
 
+/// <summary>ツリー表示のフォルダー。左のパッケージのツリーと同じく、フォルダー、ファイルの順に並べる</summary>
+public class ChangedFolderNode(string name)
+{
+    private readonly Dictionary<string, ChangedFolderNode> _folders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<ChangedFileItem> _files = [];
+
+    public string Name { get; } = name;
+    /// <summary>中のファイルがすべて同じ種類ならその種類、混ざっていれば modified</summary>
+    public string Kind { get; private set; }
+    public string KindText => ChangedFilesViewModel.KindText(Kind);
+    public int Count { get; private set; }
+    public bool IsExpanded { get; set; }
+    public List<object> Children { get; private set; }
+
+    public static List<object> Build(IEnumerable<ChangedFileItem> items)
+    {
+        var root = new ChangedFolderNode(string.Empty);
+        foreach (var item in items)
+        {
+            var node = root;
+            foreach (var name in item.Folder.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!node._folders.TryGetValue(name, out var child))
+                    node._folders.Add(name, child = new ChangedFolderNode(name));
+                node = child;
+                node.Kind = node.Kind == null || node.Kind == item.Kind ? item.Kind : "modified";
+                node.Count++;
+            }
+            node._files.Add(item);
+        }
+
+        root.Sort();
+        // 一つしか無いフォルダーは開いておく（FortniteGame/Content/... のような深い階層をすぐ見られるように）
+        for (var children = root.Children; children is [ChangedFolderNode only]; children = only.Children)
+            only.IsExpanded = true;
+        return root.Children;
+    }
+
+    private void Sort()
+    {
+        foreach (var folder in _folders.Values)
+            folder.Sort();
+        Children = [.._folders.Values.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase), .._files.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase)];
+    }
+}
+
 /// <summary>
 /// 一つ前のビルドから追加・変更・削除されたファイルの一覧（FLJP API の changes/list）と、
 /// 選んだファイルの変わった中身（changes/file）。
@@ -128,6 +174,25 @@ public class ChangedFilesViewModel : ViewModel
     {
         get => _filterText;
         set => SetProperty(ref _filterText, value);
+    }
+
+    private bool _isTreeView;
+    /// <summary>一覧ではなく、フォルダーごとのツリーで表示する</summary>
+    public bool IsTreeView
+    {
+        get => _isTreeView;
+        set
+        {
+            if (SetProperty(ref _isTreeView, value))
+                RefreshTree();
+        }
+    }
+
+    private List<object> _treeRoots = [];
+    public List<object> TreeRoots
+    {
+        get => _treeRoots;
+        private set => SetProperty(ref _treeRoots, value);
     }
 
     private ChangedFileItem _selectedItem;
@@ -208,6 +273,7 @@ public class ChangedFilesViewModel : ViewModel
         KindFilters = [];
         SelectedItem = null;
         Items.Clear();
+        TreeRoots = [];
 
         try
         {
@@ -854,7 +920,10 @@ public class ChangedFilesViewModel : ViewModel
     {
         ItemsView.Refresh();
         VisibleCount = Text("UI_ChangedFiles_Count", $"{ItemsView.Count:N0}");
+        RefreshTree();
     }
+
+    private void RefreshTree() => TreeRoots = IsTreeView ? ChangedFolderNode.Build(ItemsView.Cast<ChangedFileItem>()) : [];
 
     private bool ItemFilter(object item)
     {

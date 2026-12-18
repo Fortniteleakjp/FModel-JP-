@@ -26,6 +26,7 @@
     <system:String x:Key="UI_ChangedFiles">変更されたファイル</system:String>
     <system:String x:Key="UI_ChangedFiles_ToolTip">前のビルドから追加・変更・削除されたファイルの一覧 (Ctrl+Shift+D)</system:String>
     <system:String x:Key="UI_ChangedFiles_Filter">パスで絞り込み...</system:String>
+    <system:String x:Key="UI_ChangedFiles_TreeView">フォルダー分け</system:String>
     <system:String x:Key="UI_ChangedFiles_Added">追加</system:String>
     <system:String x:Key="UI_ChangedFiles_Modified">変更</system:String>
     <system:String x:Key="UI_ChangedFiles_Removed">削除</system:String>
