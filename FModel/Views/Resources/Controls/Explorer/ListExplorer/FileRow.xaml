@@ -72,6 +72,7 @@
                        FontWeight="DemiBold"
                        TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
+            <TextBlock Style="{StaticResource ChangeBadgeStyle}" />
         </StackPanel>
         <TextBlock Grid.Column="1"
                    Text="{Binding ResolvedAssetType}"

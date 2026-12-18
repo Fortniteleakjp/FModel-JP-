@@ -91,6 +91,10 @@ public class GameFileViewModel(GameFile asset) : ViewModel
     }
     public GameFile Asset { get; } = asset;
 
+    /// <summary>前のビルドから追加・変更されていれば added / modified</summary>
+    public string ChangeKind => _applicationView.CUE4Parse?.AssetsFolder.GetChangeKind(Asset.Path);
+    public void RefreshChangeKind() => RaisePropertyChanged(nameof(ChangeKind));
+
     private string _resolvedAssetType = asset.Extension;
     public string ResolvedAssetType
     {

@@ -20,6 +20,45 @@ public partial class CUE4ParseViewModel
     private static readonly HashSet<string> _apiDiffableExtensions = new(StringComparer.OrdinalIgnoreCase) { "uasset", "umap" };
 
     /// <summary>
+    /// 前のビルドから追加・変更されたファイルを FLJP API の changes/list で取り、ツリーとエクスプローラーに印を付ける（Fortnite のみ）。
+    /// 取れなくてもパッケージの表示には関係しないので、警告を出すだけにする。
+    /// </summary>
+    public async Task LoadChangeMarks()
+    {
+        if (Provider is null || !string.Equals(Provider.ProjectName, "FortniteGame", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        try
+        {
+            var api = ApplicationService.ApiEndpointView.FljpApi;
+            var builds = await api.ResolveBuildsAsync(LiveBuildVersion ?? CosmoImageService.GetVersion(), CancellationToken.None).ConfigureAwait(false);
+            if (builds is not { } b)
+                return;
+
+            var result = await api.GetChangedFilesAsync(b.From, b.To, CancellationToken.None).ConfigureAwait(false);
+            if (!result.IsSuccess)
+            {
+                FLogger.Append(ELog.Warning, () => FLogger.Text($"FLJP API: {result.Error}", Constants.WHITE, true));
+                return;
+            }
+
+            // 削除されたファイルはローカルに無いので、追加と変更だけ。ツリーと同じ大文字・小文字のパスで覚える
+            var changeKinds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var change in result.Changes)
+            {
+                if (change.Kind is "added" or "modified" && Provider.Files.TryGetValue(change.Path, out var asset))
+                    changeKinds[asset.Path] = change.Kind;
+            }
+
+            await Application.Current.Dispatcher.InvokeAsync(() => AssetsFolder.SetChangeMarks(changeKinds));
+        }
+        catch (Exception e)
+        {
+            FLogger.Append(ELog.Warning, () => FLogger.Text($"FLJP API: {e.Message}", Constants.WHITE, true));
+        }
+    }
+
+    /// <summary>
     /// Compares the local (current) state of <paramref name="assetPath"/> against the same asset in the previously
     /// shipped build, fetched from api.fortniteapi.com. Local content is shown on the right, the API one on the left.
     /// FLJP API の changes/file で比較できればそれを使い、できなければ api.fortniteapi.com の書き出しと比べる。

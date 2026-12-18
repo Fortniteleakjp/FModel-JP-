@@ -104,6 +104,8 @@ public class LoadCommand : ViewModelCommand<LoadingModesViewModel>
         // Run them sequentially to avoid competing BuildPatch download bursts on Fortnite Live.
         await _applicationView.CUE4Parse.LoadVirtualPaths().ConfigureAwait(false);
         await _applicationView.CUE4Parse.LoadLocalizedResources().ConfigureAwait(false);
+        // 新規・変更の印は取れたときに付けるので、読み込みの終わりを待たせない
+        _ = _applicationView.CUE4Parse.LoadChangeMarks();
 #if DEBUG
         loadingTime.Stop();
         FLogger.Append(ELog.Debug, () =>

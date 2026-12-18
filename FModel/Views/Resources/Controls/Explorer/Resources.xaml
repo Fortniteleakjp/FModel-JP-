@@ -269,6 +269,7 @@
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
@@ -281,6 +282,7 @@
                         <TextBlock Grid.Column="1"
                                    HorizontalAlignment="Left"
                                    Text="{Binding Asset.Name}" />
+                        <TextBlock Grid.Column="2" HorizontalAlignment="Left" Style="{StaticResource ChangeBadgeStyle}" />
                     </Grid>
                     <DataTemplate.Triggers>
                         <DataTrigger Binding="{Binding Asset.Extension}"

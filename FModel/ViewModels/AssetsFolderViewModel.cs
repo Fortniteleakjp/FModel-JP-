@@ -34,6 +34,14 @@ public sealed class TreeItem : ViewModel
         set => SetProperty(ref _isSelected, value);
     }
 
+    private string _changeKind;
+    /// <summary>中に前のビルドから追加・変更されたファイルがあれば added / modified</summary>
+    public string ChangeKind
+    {
+        get => _changeKind;
+        set => SetProperty(ref _changeKind, value);
+    }
+
     public string Archive { get; }
     public string MountPoint { get; }
     public FPackageFileVersion Version { get; }
@@ -207,6 +215,8 @@ public sealed class TreeItem : ViewModel
 public class AssetsFolderViewModel : ViewModel
 {
     private Dictionary<string, TreeItem> _foldersByPath = new(StringComparer.Ordinal);
+    // 前のビルドからの変更（ローカルのファイルのパス → added / modified）。ツリーとエクスプローラーの印に使う
+    private Dictionary<string, string> _changeKinds = new(StringComparer.OrdinalIgnoreCase);
 
     public RangeObservableCollection<TreeItem> Folders { get; } = [];
     public RangeObservableCollection<TreeItem> VisibleFolders { get; } = [];
@@ -381,6 +391,51 @@ public class AssetsFolderViewModel : ViewModel
         }
     }
 
+    public string GetChangeKind(string path) => _changeKinds.GetValueOrDefault(path);
+
+    /// <summary>前のビルドからの変更を覚えて、ツリーのフォルダーと作り済みのファイルに印を付ける。UI スレッドで呼ぶ</summary>
+    public void SetChangeMarks(Dictionary<string, string> changeKinds)
+    {
+        var previous = _changeKinds;
+        _changeKinds = changeKinds;
+        if (previous.Count > 0)
+        {
+            foreach (var folder in _foldersByPath.Values)
+            {
+                folder.ChangeKind = null;
+                folder.AssetsList.RefreshChangeKinds();
+            }
+        }
+
+        ApplyChangeMarks();
+    }
+
+    // フォルダーには、中のファイルがすべて同じ種類ならその種類、混ざっていれば modified の印を付ける
+    private void ApplyChangeMarks()
+    {
+        var folderKinds = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (path, kind) in _changeKinds)
+        {
+            for (var i = path.LastIndexOf(Path.AltDirectorySeparatorChar); i > 0; i = path.LastIndexOf(Path.AltDirectorySeparatorChar, i - 1))
+            {
+                var directory = path[..i];
+                var current = folderKinds.GetValueOrDefault(directory);
+                var merged = current == null || current == kind ? kind : "modified";
+                if (merged == current)
+                    break; // 上のフォルダーにも入っている
+                folderKinds[directory] = merged;
+            }
+        }
+
+        foreach (var (directory, kind) in folderKinds)
+        {
+            if (!_foldersByPath.TryGetValue(directory, out var folder))
+                continue;
+            folder.ChangeKind = kind;
+            folder.AssetsList.RefreshChangeKinds();
+        }
+    }
+
     public bool TryGetFolder(string directory, out TreeItem folder)
     {
         folder = null;
@@ -503,6 +558,7 @@ public class AssetsFolderViewModel : ViewModel
         Application.Current.Dispatcher.Invoke(() =>
         {
             _foldersByPath = foldersByPath;
+            ApplyChangeMarks();
             Folders.AddRange(treeItems);
             VisibleFolders.AddRange(treeItems);
 

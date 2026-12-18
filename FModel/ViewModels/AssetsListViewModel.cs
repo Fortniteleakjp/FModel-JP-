@@ -81,6 +81,15 @@ public class AssetsListViewModel
 
     public void RefreshView() => _assetsView?.Refresh();
 
+    /// <summary>作り済みのファイルにだけ、新規・変更の印を出し直させる</summary>
+    public void RefreshChangeKinds()
+    {
+        if (_assets == null)
+            return;
+        foreach (var asset in _assets)
+            asset.RefreshChangeKind();
+    }
+
     /// <summary>
     /// フィルターが変わったときだけ差し替え、同じなら再評価だけする。null を渡すとフィルターを外す。
     /// ビューをまだ作っていなければ覚えておくだけ（遅延生成のまま）。
