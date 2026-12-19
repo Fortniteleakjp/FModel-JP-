@@ -21,13 +21,12 @@ using CUE4Parse.FileProvider;
 using CUE4Parse.FileProvider.Objects;
 using CUE4Parse.FileProvider.Vfs;
 using CUE4Parse.UE4.Assets;
-using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.IO.Objects;
-using CUE4Parse_Conversion.Textures;
 using FModel.Services;
 using FModel.Settings;
 using FModel.Extensions;
 using FModel.Framework;
+using FModel.ViewModels;
 using Serilog;
 
 namespace FModel.Views
@@ -57,9 +56,6 @@ namespace FModel.Views
         private const double NodeMargin = 600;  // グラフの周りの余白（グリッドを広く見せるため）
 
         // 線の色。ハード参照は白、ソフト参照はピンク、「残り N 件」へは灰色
-        private static readonly Brush HardWireBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xDC, 0xDC, 0xD2)));
-        private static readonly Brush SoftWireBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xB0, 0x4E, 0x8C)));
-        private static readonly Brush MoreWireBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x70, 0x70, 0x70)));
         private static readonly Brush MoreHeaderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3A)));
         private static readonly Brush MoreOutlineBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x6A, 0x6A, 0x6A)));
 
@@ -1074,7 +1070,84 @@ namespace FModel.Views
                 CanvasWidth = flat.Max(n => n.X + n.Width) + NodeMargin;
                 CanvasHeight = flat.Max(n => n.Y + n.Height) + NodeMargin;
             }
+
+            QueuePreviews(flat);
         }
+
+        #region thumbnails
+
+        // サムネイルはエクスプローラーのタイルと同じ画像（テクスチャ、アイテムのアイコン、メッシュやマテリアルを描いたもの）。
+        // 作るのに時間がかかるものもあるので、描いたあとに見えているノードから順に裏で作り、できたものから差し替える
+        private const int MaxPreviewWorkers = 2;
+        private readonly Dictionary<string, ImageSource> _previews = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _requestedPreviews = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentQueue<GameFile> _previewQueue = new();
+        private int _previewWorkers;
+
+        private void QueuePreviews(IEnumerable<ReferenceNode> nodes)
+        {
+            // エクスプローラーでサムネイルを切っているなら、ここでも作らない
+            if (UserSettings.Default.ExplorerPreviewMode is EExplorerPreviewMode.None) return;
+
+            foreach (var node in nodes)
+            {
+                if (node.File == null) continue;
+                if (_previews.TryGetValue(node.File.Path, out var image)) node.PreviewImage = image;
+                else if (_requestedPreviews.Add(node.File.Path)) _previewQueue.Enqueue(node.File);
+            }
+
+            StartPreviewWorkers();
+        }
+
+        private void StartPreviewWorkers()
+        {
+            while (!_isClosed && !_previewQueue.IsEmpty)
+            {
+                var active = Volatile.Read(ref _previewWorkers);
+                if (active >= MaxPreviewWorkers) return;
+                if (Interlocked.CompareExchange(ref _previewWorkers, active + 1, active) == active)
+                    _ = Task.Run(ResolvePreviews);
+            }
+        }
+
+        private void ResolvePreviews()
+        {
+            try
+            {
+                var provider = ApplicationService.ApplicationView.CUE4Parse?.Provider;
+                // メッシュとマテリアルを描くのは「すべて」のときだけ（エクスプローラーと同じ）
+                var rendered = UserSettings.Default.ExplorerPreviewMode is EExplorerPreviewMode.All;
+                while (!_isClosed && provider != null && _previewQueue.TryDequeue(out var file))
+                {
+                    var asset = new GameFileViewModel(file);
+                    var resolvePreview = asset.ResolveCategory(provider, true);
+                    if (resolvePreview == null || asset.RendersPreview && !rendered) continue;
+
+                    resolvePreview();
+                    // 画像は UI スレッドへ同じ優先度で渡されるので、そのあとに受け取る
+                    Dispatcher.InvokeAsync(() =>
+                    {
+                        if (asset.PreviewImage is not { } image) return;
+                        _previews[file.Path] = image;
+                        foreach (var node in FlatNodes ?? [])
+                        {
+                            if (node.File == file) node.PreviewImage = image;
+                        }
+                    }, DispatcherPriority.Background);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Debug(e, "Failed to make the thumbnails of the reference viewer");
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _previewWorkers);
+                StartPreviewWorkers();
+            }
+        }
+
+        #endregion
 
         // 幅制限を超えたぶんは「残り N 件」のノードにまとめる
         private List<ReferenceNode> VisibleOf(ReferenceNode node, bool left, LayoutPass pass)
@@ -1178,7 +1251,7 @@ namespace FModel.Views
             {
                 Source = source,
                 Target = target,
-                Brush = edgeOwner.IsShowMore ? MoreWireBrush : edgeOwner.IsSoft ? SoftWireBrush : HardWireBrush
+                Kind = edgeOwner.IsShowMore ? NodeConnectionKind.More : edgeOwner.IsSoft ? NodeConnectionKind.Soft : NodeConnectionKind.Hard
             };
             UpdateConnection(conn);
             return conn;
@@ -1203,7 +1276,6 @@ namespace FModel.Views
         {
             // 広く使われるアセットだとゲームのほぼ全体が並ぶので、向きごとに打ち切る
             public const int MaxNodesPerRoot = 3000;
-            private const int MaxPreviews = 100;
 
             private readonly ReferenceChainWindow _owner;
             private readonly AbstractVfsFileProvider _provider;
@@ -1215,7 +1287,6 @@ namespace FModel.Views
             private readonly IProgress<(int Depth, string Text)> _progress;
             private readonly CancellationToken _token;
             private readonly ParallelOptions _parallel;
-            private int _previews;
 
             public int ReferencerCount { get; private set; }
             public int DependencyCount { get; private set; }
@@ -1366,7 +1437,7 @@ namespace FModel.Views
 
             private static Item NewItem(GameFile file, ReferenceNode parent, PackageKey key, bool referencer, bool soft) => new()
             {
-                Node = new ReferenceNode { Name = file.Name, Path = file.Path, IsSoft = soft },
+                Node = new ReferenceNode { Name = file.Name, Path = file.Path, File = file, IsSoft = soft },
                 Parent = parent,
                 File = file,
                 Key = new PackageKey(key.Id, file.Path),
@@ -1391,12 +1462,6 @@ namespace FModel.Views
                     item.Node.HeaderBrush = header;
                     item.Node.OutlineBrush = outline;
                     item.Node.IconData = _owner.GetIconForClass(item.ClassName);
-
-                    if (item.ClassName != null && (item.ClassName.Contains("Texture") || item.ClassName.Contains("RenderTarget")) &&
-                        Interlocked.Increment(ref _previews) <= MaxPreviews)
-                    {
-                        item.Node.PreviewImage = GetTexturePreview(package);
-                    }
 
                     if (keepPackage) item.Package = package;
                 }
@@ -1428,21 +1493,6 @@ namespace FModel.Views
         private sealed class ActionProgress<T>(Action<T> report) : IProgress<T>
         {
             public void Report(T value) => report(value);
-        }
-
-        private static ImageSource GetTexturePreview(IPackage package)
-        {
-            try
-            {
-                if (package.GetExports().FirstOrDefault(e => e is UTexture2D) is not UTexture2D texture) return null;
-                using var bitmap = texture.Decode(256, UserSettings.GetExportOptions())?.ToSkBitmap();
-                return bitmap?.ToBitmapSource();
-            }
-            catch (Exception e) when (e is not OperationCanceledException)
-            {
-                Log.Debug(e, "Failed to decode the preview of {Name}", package.Name);
-                return null;
-            }
         }
 
         private static bool IsTypeMatch(string className, string filter)
@@ -1634,6 +1684,8 @@ namespace FModel.Views
 
         public string Name { get; set; }
         public string Path { get; set; }
+        /// <summary>サムネイルを作るアセット。「+ 残り」のノードには無い</summary>
+        public GameFile File { get; set; }
 
         // 右側：このアセットが参照しているもの（依存関係）
         public List<ReferenceNode> Children { get; set; } = new List<ReferenceNode>();
@@ -1752,6 +1804,13 @@ namespace FModel.Views
         }
     }
 
+    public enum NodeConnectionKind
+    {
+        Hard,
+        Soft,
+        More
+    }
+
     public class NodeConnection : INotifyPropertyChanged
     {
         private double _x1;
@@ -1767,7 +1826,8 @@ namespace FModel.Views
         public ReferenceNode Target { get; set; }
 
         // ハード参照・ソフト参照で色を変える
-        public Brush Brush { get; set; }
+        /// <summary>線の色はテーマから取る（ReferenceChainWindow.xaml）</summary>
+        public NodeConnectionKind Kind { get; set; }
 
         // Unreal と同じく、ピンから水平に出て水平に入る曲線
         public Geometry CurveData

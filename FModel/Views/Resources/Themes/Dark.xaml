@@ -45,4 +45,59 @@
     <SolidColorBrush x:Key="ThemeErrorTextBrush" Color="#EF5350" />
     <SolidColorBrush x:Key="ThemeWarningTextBrush" Color="#FFA726" />
     <SolidColorBrush x:Key="ThemeSearchMatchBrush" Color="#E879F9" />
+    <!-- 参照ビューア（Unreal Engine と同じ暗いグラフ） -->
+    <SolidColorBrush x:Key="RefGraphBackgroundBrush" Color="#262626" />
+    <SolidColorBrush x:Key="RefGraphPanelBrush" Color="#D9151515" />
+    <SolidColorBrush x:Key="RefGraphLabelBrush" Color="#C8C8C8" />
+    <SolidColorBrush x:Key="RefGraphDimTextBrush" Color="#8A8A8A" />
+    <SolidColorBrush x:Key="RefGraphZoomTextBrush" Color="#80FFFFFF" />
+    <SolidColorBrush x:Key="RefGraphNodeBodyBrush" Color="#1E1E1E" />
+    <SolidColorBrush x:Key="RefGraphThumbnailBrush" Color="#121212" />
+    <SolidColorBrush x:Key="RefGraphThumbnailIconBrush" Color="#D0D0D0" />
+    <SolidColorBrush x:Key="RefGraphPinBrush" Color="#D6D6D6" />
+    <SolidColorBrush x:Key="RefGraphSelectedBrush" Color="#F5A623" />
+    <SolidColorBrush x:Key="RefGraphFoundBrush" Color="#FFE066" />
+    <SolidColorBrush x:Key="RefGraphHardWireBrush" Color="#DCDCD2" />
+    <SolidColorBrush x:Key="RefGraphSoftWireBrush" Color="#B04E8C" />
+    <SolidColorBrush x:Key="RefGraphMoreWireBrush" Color="#707070" />
+    <!-- 細かい線を 16 ごと、太い区切りを 128 ごとに引いたグリッド -->
+    <DrawingBrush x:Key="RefGraphGridBrush" TileMode="Tile" Viewport="0,0,128,128" ViewportUnits="Absolute" Stretch="None">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#262626">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,128,128" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#2E2E2E">
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <RectangleGeometry Rect="16,0,1,128" />
+                            <RectangleGeometry Rect="32,0,1,128" />
+                            <RectangleGeometry Rect="48,0,1,128" />
+                            <RectangleGeometry Rect="64,0,1,128" />
+                            <RectangleGeometry Rect="80,0,1,128" />
+                            <RectangleGeometry Rect="96,0,1,128" />
+                            <RectangleGeometry Rect="112,0,1,128" />
+                            <RectangleGeometry Rect="0,16,128,1" />
+                            <RectangleGeometry Rect="0,32,128,1" />
+                            <RectangleGeometry Rect="0,48,128,1" />
+                            <RectangleGeometry Rect="0,64,128,1" />
+                            <RectangleGeometry Rect="0,80,128,1" />
+                            <RectangleGeometry Rect="0,96,128,1" />
+                            <RectangleGeometry Rect="0,112,128,1" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#1A1A1A">
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <RectangleGeometry Rect="0,0,1.5,128" />
+                            <RectangleGeometry Rect="0,0,128,1.5" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
 </ResourceDictionary>

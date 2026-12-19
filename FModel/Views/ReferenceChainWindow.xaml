@@ -33,60 +33,7 @@
             <Geometry x:Key="BackIcon">M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z</Geometry>
             <Geometry x:Key="ForwardIcon">M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z</Geometry>
 
-            <!--
-                グラフは Unreal Engine の参照ビューアに合わせて、テーマに関係なく暗い地に描く
-                （ブループリントのグラフと同じ考え方）
-            -->
-            <SolidColorBrush x:Key="GraphBackgroundBrush" Color="#262626" />
-            <SolidColorBrush x:Key="GraphPanelBrush" Color="#D9151515" />
-            <SolidColorBrush x:Key="GraphLabelBrush" Color="#C8C8C8" />
-            <SolidColorBrush x:Key="GraphDimTextBrush" Color="#8A8A8A" />
-            <SolidColorBrush x:Key="NodeBodyBrush" Color="#1E1E1E" />
-            <SolidColorBrush x:Key="NodeThumbnailBrush" Color="#121212" />
-            <SolidColorBrush x:Key="NodePinBrush" Color="#D6D6D6" />
-            <SolidColorBrush x:Key="NodeSelectedBrush" Color="#F5A623" />
-            <SolidColorBrush x:Key="NodeFoundBrush" Color="#FFE066" />
-
-            <!-- 細かい線を 16 ごと、太い区切りを 128 ごとに引いたグリッド -->
-            <DrawingBrush x:Key="GraphGridBrush" TileMode="Tile" Viewport="0,0,128,128" ViewportUnits="Absolute" Stretch="None">
-                <DrawingBrush.Drawing>
-                    <DrawingGroup>
-                        <GeometryDrawing Brush="#262626">
-                            <GeometryDrawing.Geometry>
-                                <RectangleGeometry Rect="0,0,128,128" />
-                            </GeometryDrawing.Geometry>
-                        </GeometryDrawing>
-                        <GeometryDrawing Brush="#2E2E2E">
-                            <GeometryDrawing.Geometry>
-                                <GeometryGroup>
-                                    <RectangleGeometry Rect="16,0,1,128" />
-                                    <RectangleGeometry Rect="32,0,1,128" />
-                                    <RectangleGeometry Rect="48,0,1,128" />
-                                    <RectangleGeometry Rect="64,0,1,128" />
-                                    <RectangleGeometry Rect="80,0,1,128" />
-                                    <RectangleGeometry Rect="96,0,1,128" />
-                                    <RectangleGeometry Rect="112,0,1,128" />
-                                    <RectangleGeometry Rect="0,16,128,1" />
-                                    <RectangleGeometry Rect="0,32,128,1" />
-                                    <RectangleGeometry Rect="0,48,128,1" />
-                                    <RectangleGeometry Rect="0,64,128,1" />
-                                    <RectangleGeometry Rect="0,80,128,1" />
-                                    <RectangleGeometry Rect="0,96,128,1" />
-                                    <RectangleGeometry Rect="0,112,128,1" />
-                                </GeometryGroup>
-                            </GeometryDrawing.Geometry>
-                        </GeometryDrawing>
-                        <GeometryDrawing Brush="#1A1A1A">
-                            <GeometryDrawing.Geometry>
-                                <GeometryGroup>
-                                    <RectangleGeometry Rect="0,0,1.5,128" />
-                                    <RectangleGeometry Rect="0,0,128,1.5" />
-                                </GeometryGroup>
-                            </GeometryDrawing.Geometry>
-                        </GeometryDrawing>
-                    </DrawingGroup>
-                </DrawingBrush.Drawing>
-            </DrawingBrush>
+            <!-- グラフの色（RefGraph～）はテーマの辞書にある。ダークは Unreal Engine と同じ暗いグラフ、ホワイトは明るいグラフ -->
 
             <!-- 戻る／進むが使えないときは薄くする -->
             <Style x:Key="HistoryButton" TargetType="Button" BasedOn="{StaticResource {x:Static adonisUi:Styles.ToolbarButton}}">
@@ -102,7 +49,7 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="Margin" Value="0 0 10 0" />
                 <Setter Property="FontSize" Value="12" />
-                <Setter Property="Foreground" Value="{StaticResource GraphLabelBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource RefGraphLabelBrush}" />
             </Style>
 
             <Style x:Key="PanelNumber" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
@@ -117,15 +64,15 @@
             <Style x:Key="NodeFrame" TargetType="Border">
                 <Setter Property="CornerRadius" Value="3" />
                 <Setter Property="BorderThickness" Value="1.5" />
-                <Setter Property="Background" Value="{StaticResource NodeBodyBrush}" />
+                <Setter Property="Background" Value="{DynamicResource RefGraphNodeBodyBrush}" />
                 <Setter Property="BorderBrush" Value="{Binding OutlineBrush}" />
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                        <Setter Property="BorderBrush" Value="{StaticResource NodeSelectedBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource RefGraphSelectedBrush}" />
                         <Setter Property="BorderThickness" Value="2.5" />
                     </DataTrigger>
                     <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
-                        <Setter Property="BorderBrush" Value="{StaticResource NodeFoundBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource RefGraphFoundBrush}" />
                         <Setter Property="BorderThickness" Value="3" />
                     </DataTrigger>
                 </Style.Triggers>
@@ -181,10 +128,10 @@
         </Grid>
 
         <!-- グラフ -->
-        <Grid Grid.Row="1" ClipToBounds="True" Background="{StaticResource GraphBackgroundBrush}">
+        <Grid Grid.Row="1" ClipToBounds="True" Background="{DynamicResource RefGraphBackgroundBrush}">
             <ScrollViewer x:Name="MainScrollViewer"
                           HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" PanningMode="None"
-                          Background="{StaticResource GraphBackgroundBrush}" Focusable="False"
+                          Background="{DynamicResource RefGraphBackgroundBrush}" Focusable="False"
                           PreviewMouseWheel="OnPreviewMouseWheel"
                           PreviewMouseLeftButtonDown="OnScrollViewerMouseLeftButtonDown"
                           PreviewMouseLeftButtonUp="OnScrollViewerMouseLeftButtonUp"
@@ -192,7 +139,7 @@
                           PreviewMouseRightButtonUp="OnScrollViewerMouseRightButtonUp"
                           PreviewMouseMove="OnScrollViewerMouseMove">
                 <Grid x:Name="GraphCanvas" Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}"
-                      Background="{StaticResource GraphGridBrush}">
+                      Background="{DynamicResource RefGraphGridBrush}">
                     <Grid.LayoutTransform>
                         <ScaleTransform ScaleX="{Binding ZoomScale}" ScaleY="{Binding ZoomScale}" />
                     </Grid.LayoutTransform>
@@ -206,7 +153,22 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Path Data="{Binding CurveData}" Stroke="{Binding Brush}" StrokeThickness="1.6" />
+                                <!-- 線の色はテーマから取る。ソフト参照はピンク、「+ 残り」へは薄い色 -->
+                                <Path Data="{Binding CurveData}" StrokeThickness="1.6">
+                                    <Path.Style>
+                                        <Style TargetType="{x:Type Path}">
+                                            <Setter Property="Stroke" Value="{DynamicResource RefGraphHardWireBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:NodeConnectionKind.Soft}">
+                                                    <Setter Property="Stroke" Value="{DynamicResource RefGraphSoftWireBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static local:NodeConnectionKind.More}">
+                                                    <Setter Property="Stroke" Value="{DynamicResource RefGraphMoreWireBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -291,12 +253,12 @@
                                     </Border>
 
                                     <!-- 本体：サムネイル。画像が無いときは種類のアイコンを大きく出す -->
-                                    <Border Grid.Row="1" Width="96" Height="96" Background="{StaticResource NodeThumbnailBrush}"
+                                    <Border Grid.Row="1" Width="96" Height="96" Background="{DynamicResource RefGraphThumbnailBrush}"
                                             HorizontalAlignment="Center" VerticalAlignment="Center"
                                             Visibility="{Binding HasBody, Converter={StaticResource BoolToVisibilityConverter}}">
                                         <Grid>
                                             <Image Stretch="Uniform" Source="{Binding PreviewImage}" />
-                                            <Path Stretch="Uniform" Data="{Binding IconData}" Fill="#D0D0D0" IsHitTestVisible="False">
+                                            <Path Stretch="Uniform" Data="{Binding IconData}" Fill="{DynamicResource RefGraphThumbnailIconBrush}" IsHitTestVisible="False">
                                                 <Path.Style>
                                                     <Style TargetType="{x:Type Path}">
                                                         <Setter Property="Width" Value="42" />
@@ -319,13 +281,13 @@
                                     <!-- ピン：左が入力（矢印と点）、右が出力（点）。線のある側だけ出す -->
                                     <Grid Grid.Row="{Binding PinRow}" IsHitTestVisible="False">
                                         <Path HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-4 0 0 0"
-                                              Data="M0,0 L7,5 L0,10 Z" Fill="{StaticResource NodePinBrush}"
+                                              Data="M0,0 L7,5 L0,10 Z" Fill="{DynamicResource RefGraphPinBrush}"
                                               Visibility="{Binding HasInput, Converter={StaticResource BoolToVisibilityConverter}}" />
                                         <Ellipse HorizontalAlignment="Left" VerticalAlignment="Center" Margin="7 0 0 0" Width="7" Height="7"
-                                                 Fill="{StaticResource NodePinBrush}"
+                                                 Fill="{DynamicResource RefGraphPinBrush}"
                                                  Visibility="{Binding HasInput, Converter={StaticResource BoolToVisibilityConverter}}" />
                                         <Ellipse HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0 0 7 0" Width="7" Height="7"
-                                                 Fill="{StaticResource NodePinBrush}"
+                                                 Fill="{DynamicResource RefGraphPinBrush}"
                                                  Visibility="{Binding HasOutput, Converter={StaticResource BoolToVisibilityConverter}}" />
                                     </Grid>
                                 </Grid>
@@ -337,7 +299,7 @@
 
             <!-- 左上の設定欄 -->
             <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Padding="10 8" CornerRadius="3"
-                    Background="{StaticResource GraphPanelBrush}">
+                    Background="{DynamicResource RefGraphPanelBrush}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -367,7 +329,7 @@
                                 ToolTip="{DynamicResource UI_Previous}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
                             <Viewbox Width="14" Height="14">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{StaticResource GraphLabelBrush}" Data="{StaticResource ArrowIcon}">
+                                    <Path Fill="{DynamicResource RefGraphLabelBrush}" Data="{StaticResource ArrowIcon}">
                                         <Path.RenderTransform>
                                             <RotateTransform Angle="180" CenterX="12" CenterY="12" />
                                         </Path.RenderTransform>
@@ -379,7 +341,7 @@
                                 ToolTip="{DynamicResource UI_Next}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
                             <Viewbox Width="14" Height="14">
                                 <Canvas Width="24" Height="24">
-                                    <Path Fill="{StaticResource GraphLabelBrush}" Data="{StaticResource ArrowIcon}" />
+                                    <Path Fill="{DynamicResource RefGraphLabelBrush}" Data="{StaticResource ArrowIcon}" />
                                 </Canvas>
                             </Viewbox>
                         </Button>
@@ -411,21 +373,21 @@
                     </ComboBox>
 
                     <CheckBox Grid.Row="5" Grid.ColumnSpan="2" Margin="0 6 0 2" IsChecked="{Binding ShowHardReferences}" Click="OnSettingClick">
-                        <TextBlock Text="{DynamicResource UI_RefChain_ShowHard}" Foreground="{StaticResource GraphLabelBrush}" />
+                        <TextBlock Text="{DynamicResource UI_RefChain_ShowHard}" Foreground="{DynamicResource RefGraphLabelBrush}" />
                     </CheckBox>
                     <CheckBox Grid.Row="6" Grid.ColumnSpan="2" Margin="0 2" IsChecked="{Binding ShowSoftReferences}" Click="OnSettingClick">
-                        <TextBlock Text="{DynamicResource UI_RefChain_ShowSoft}" Foreground="{StaticResource GraphLabelBrush}" />
+                        <TextBlock Text="{DynamicResource UI_RefChain_ShowSoft}" Foreground="{DynamicResource RefGraphLabelBrush}" />
                     </CheckBox>
                 </Grid>
             </Border>
 
             <!-- 右上のズーム表示（Unreal と同じ段階） -->
             <TextBlock HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0 8 14 0" IsHitTestVisible="False"
-                       FontSize="20" FontWeight="SemiBold" Foreground="#80FFFFFF" Text="{Binding ZoomText}" />
+                       FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource RefGraphZoomTextBrush}" Text="{Binding ZoomText}" />
 
             <!-- 参照元も依存関係も無かったとき -->
             <TextBlock HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0 0 0 40" IsHitTestVisible="False"
-                       FontSize="13" Foreground="{StaticResource GraphDimTextBrush}"
+                       FontSize="13" Foreground="{DynamicResource RefGraphDimTextBrush}"
                        Text="{DynamicResource UI_NoReferencesFoundInOtherPackages}"
                        Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibilityConverter}}" />
         </Grid>
