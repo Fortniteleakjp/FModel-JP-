@@ -13,6 +13,7 @@
                              xmlns:adonisExtensions="clr-namespace:AdonisUI.Extensions;assembly=AdonisUI"
 
                              WindowStartupLocation="CenterScreen" ResizeMode="CanResize" IconVisibility="Collapsed"
+                             PreviewKeyDown="OnWindowPreviewKeyDown" PreviewMouseDown="OnWindowPreviewMouseDown"
                              Height="{Binding Source={x:Static SystemParameters.MaximizedPrimaryScreenHeight}, Converter={converters:RatioConverter}, ConverterParameter='0.75'}"
                              Width="{Binding Source={x:Static SystemParameters.MaximizedPrimaryScreenWidth}, Converter={converters:RatioConverter}, ConverterParameter='0.88'}">
     <adonisControls:AdonisWindow.Style>
@@ -29,40 +30,103 @@
         <ResourceDictionary>
             <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
 
-            <!-- ズームアウト用の -->
-            <Geometry x:Key="MinusIcon">M19,13H5V11H19V13Z</Geometry>
+            <Geometry x:Key="BackIcon">M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z</Geometry>
+            <Geometry x:Key="ForwardIcon">M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z</Geometry>
 
-            <!-- ツールバーのキャプション -->
-            <Style x:Key="ToolbarCaption" TargetType="TextBlock">
-                <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="Margin" Value="0 0 6 0" />
-                <Setter Property="FontSize" Value="11" />
-                <Setter Property="Foreground" Value="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
-            </Style>
+            <!--
+                グラフは Unreal Engine の参照ビューアに合わせて、テーマに関係なく暗い地に描く
+                （ブループリントのグラフと同じ考え方）
+            -->
+            <SolidColorBrush x:Key="GraphBackgroundBrush" Color="#262626" />
+            <SolidColorBrush x:Key="GraphPanelBrush" Color="#D9151515" />
+            <SolidColorBrush x:Key="GraphLabelBrush" Color="#C8C8C8" />
+            <SolidColorBrush x:Key="GraphDimTextBrush" Color="#8A8A8A" />
+            <SolidColorBrush x:Key="NodeBodyBrush" Color="#1E1E1E" />
+            <SolidColorBrush x:Key="NodeThumbnailBrush" Color="#121212" />
+            <SolidColorBrush x:Key="NodePinBrush" Color="#D6D6D6" />
+            <SolidColorBrush x:Key="NodeSelectedBrush" Color="#F5A623" />
+            <SolidColorBrush x:Key="NodeFoundBrush" Color="#FFE066" />
 
-            <!-- 空欄のときは行ごと隠す -->
-            <Style x:Key="NodeSubText" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="9" />
-                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                <Setter Property="Foreground" Value="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
+            <!-- 細かい線を 16 ごと、太い区切りを 128 ごとに引いたグリッド -->
+            <DrawingBrush x:Key="GraphGridBrush" TileMode="Tile" Viewport="0,0,128,128" ViewportUnits="Absolute" Stretch="None">
+                <DrawingBrush.Drawing>
+                    <DrawingGroup>
+                        <GeometryDrawing Brush="#262626">
+                            <GeometryDrawing.Geometry>
+                                <RectangleGeometry Rect="0,0,128,128" />
+                            </GeometryDrawing.Geometry>
+                        </GeometryDrawing>
+                        <GeometryDrawing Brush="#2E2E2E">
+                            <GeometryDrawing.Geometry>
+                                <GeometryGroup>
+                                    <RectangleGeometry Rect="16,0,1,128" />
+                                    <RectangleGeometry Rect="32,0,1,128" />
+                                    <RectangleGeometry Rect="48,0,1,128" />
+                                    <RectangleGeometry Rect="64,0,1,128" />
+                                    <RectangleGeometry Rect="80,0,1,128" />
+                                    <RectangleGeometry Rect="96,0,1,128" />
+                                    <RectangleGeometry Rect="112,0,1,128" />
+                                    <RectangleGeometry Rect="0,16,128,1" />
+                                    <RectangleGeometry Rect="0,32,128,1" />
+                                    <RectangleGeometry Rect="0,48,128,1" />
+                                    <RectangleGeometry Rect="0,64,128,1" />
+                                    <RectangleGeometry Rect="0,80,128,1" />
+                                    <RectangleGeometry Rect="0,96,128,1" />
+                                    <RectangleGeometry Rect="0,112,128,1" />
+                                </GeometryGroup>
+                            </GeometryDrawing.Geometry>
+                        </GeometryDrawing>
+                        <GeometryDrawing Brush="#1A1A1A">
+                            <GeometryDrawing.Geometry>
+                                <GeometryGroup>
+                                    <RectangleGeometry Rect="0,0,1.5,128" />
+                                    <RectangleGeometry Rect="0,0,128,1.5" />
+                                </GeometryGroup>
+                            </GeometryDrawing.Geometry>
+                        </GeometryDrawing>
+                    </DrawingGroup>
+                </DrawingBrush.Drawing>
+            </DrawingBrush>
+
+            <!-- 戻る／進むが使えないときは薄くする -->
+            <Style x:Key="HistoryButton" TargetType="Button" BasedOn="{StaticResource {x:Static adonisUi:Styles.ToolbarButton}}">
+                <Setter Property="Padding" Value="6" />
                 <Style.Triggers>
-                    <Trigger Property="Text" Value="">
-                        <Setter Property="Visibility" Value="Collapsed" />
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.35" />
                     </Trigger>
                 </Style.Triggers>
             </Style>
 
-            <!-- ノードのカード。本家エクスプローラーのタイル (FileButton) に見た目を合わせる -->
-            <Style x:Key="ReferenceNodeCard" TargetType="Border">
-                <Setter Property="Background" Value="{DynamicResource {x:Static adonisUi:Brushes.Layer4BackgroundBrush}}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource ThemeNodeBorderBrush}" />
+            <Style x:Key="PanelLabel" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Margin" Value="0 0 10 0" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{StaticResource GraphLabelBrush}" />
+            </Style>
+
+            <Style x:Key="PanelNumber" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                <Setter Property="Width" Value="96" />
+                <Setter Property="Margin" Value="0 2" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <EventSetter Event="KeyDown" Handler="OnSettingKeyDown" />
+                <EventSetter Event="LostKeyboardFocus" Handler="OnSettingLostFocus" />
+            </Style>
+
+            <!-- ノードの外枠。選択中と検索で見つかったノードは枠の色を変える -->
+            <Style x:Key="NodeFrame" TargetType="Border">
+                <Setter Property="CornerRadius" Value="3" />
                 <Setter Property="BorderThickness" Value="1.5" />
+                <Setter Property="Background" Value="{StaticResource NodeBodyBrush}" />
+                <Setter Property="BorderBrush" Value="{Binding OutlineBrush}" />
                 <Style.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static adonisUi:Brushes.Layer1InteractionBorderBrush}}" />
-                    </Trigger>
+                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                        <Setter Property="BorderBrush" Value="{StaticResource NodeSelectedBrush}" />
+                        <Setter Property="BorderThickness" Value="2.5" />
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
-                        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static adonisUi:Brushes.AccentBrush}}" />
+                        <Setter Property="BorderBrush" Value="{StaticResource NodeFoundBrush}" />
+                        <Setter Property="BorderThickness" Value="3" />
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
@@ -76,286 +140,298 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- ヘッダーとツールバー -->
-        <Grid Grid.Row="0" Margin="10 10 10 0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+        <!-- ツールバー：更新・戻る・進む・表示中のアセットのパス -->
+        <Grid Grid.Row="0" Margin="8 6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-            <Grid Grid.Row="0" VerticalAlignment="Center">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+            <Button Grid.Column="0" Click="OnRefreshClick" Padding="6" ToolTip="{DynamicResource UI_Refresh}"
+                    Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
+                <Viewbox Width="18" Height="18">
+                    <Canvas Width="24" Height="24">
+                        <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource ResetIcon}" />
+                    </Canvas>
+                </Viewbox>
+            </Button>
+            <Button Grid.Column="1" Click="OnBackClick" Margin="4 0 0 0" ToolTip="{DynamicResource UI_RefChain_Back}"
+                    ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding CanGoBack}" Style="{StaticResource HistoryButton}">
+                <Viewbox Width="18" Height="18">
+                    <Canvas Width="24" Height="24">
+                        <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource BackIcon}" />
+                    </Canvas>
+                </Viewbox>
+            </Button>
+            <Button Grid.Column="2" Click="OnForwardClick" Margin="4 0 10 0" ToolTip="{DynamicResource UI_RefChain_Forward}"
+                    ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding CanGoForward}" Style="{StaticResource HistoryButton}">
+                <Viewbox Width="18" Height="18">
+                    <Canvas Width="24" Height="24">
+                        <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource ForwardIcon}" />
+                    </Canvas>
+                </Viewbox>
+            </Button>
 
-                <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding NodeCount, Mode=OneWay, FallbackValue=0}"
-                           FontSize="20" FontWeight="SemiBold"
-                           Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
-                <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource UI_Nodes}" FontSize="10"
-                           Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
-
-                <Rectangle Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Width="1" Margin="16 2"
-                           Fill="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
-
-                <TextBlock Grid.Row="0" Grid.RowSpan="2" Grid.Column="2" TextWrapping="Wrap" FontSize="10" VerticalAlignment="Center"
-                           Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}">
-                    <Run Text="{Binding RootLabel, Mode=OneWay}"
-                         Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
-                    <LineBreak />
-                    <Run Text="{DynamicResource UI_ReferenceViewerHint}" />
-                </TextBlock>
-            </Grid>
-
-            <Separator Grid.Row="1" Style="{StaticResource CustomSeparator}" Tag="OPTIONS" Margin="0 5" />
-
-            <Grid Grid.Row="2" Margin="0 0 0 2">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock Grid.Column="0" Text="{DynamicResource UI_Mode}" Style="{StaticResource ToolbarCaption}" />
-                <ComboBox Grid.Column="1" SelectedIndex="{Binding SearchMode}" Width="200" VerticalAlignment="Center" Margin="0 0 12 0">
-                    <ComboBoxItem Content="{DynamicResource UI_Dependencies}" />
-                    <ComboBoxItem Content="{DynamicResource UI_Referencers}" />
-                </ComboBox>
-
-                <TextBlock Grid.Column="2" Text="{DynamicResource UI_Filter}" Style="{StaticResource ToolbarCaption}" />
-                <ComboBox Grid.Column="3" SelectedValue="{Binding AssetTypeFilter}" SelectedValuePath="Tag" Width="140" VerticalAlignment="Center" Margin="0 0 12 0">
-                    <ComboBoxItem Content="{DynamicResource UI_All}" Tag="All" IsSelected="True" />
-                    <ComboBoxItem Content="{DynamicResource UI_Texture}" Tag="Texture" />
-                    <ComboBoxItem Content="{DynamicResource UI_Material}" Tag="Material" />
-                    <ComboBoxItem Content="{DynamicResource UI_Mesh}" Tag="Mesh" />
-                    <ComboBoxItem Content="{DynamicResource UI_Animation}" Tag="Animation" />
-                    <ComboBoxItem Content="{DynamicResource UI_Sound}" Tag="Sound" />
-                    <ComboBoxItem Content="{DynamicResource UI_Blueprint}" Tag="Blueprint" />
-                    <ComboBoxItem Content="{DynamicResource UI_ConfigIni}" Tag="Config (.ini)" />
-                </ComboBox>
-
-                <TextBlock Grid.Column="4" Text="{DynamicResource UI_Depth}" Style="{StaticResource ToolbarCaption}" />
-                <TextBox Grid.Column="5" Text="{Binding MaxDepth}" Width="46" VerticalAlignment="Center" Margin="0 0 12 0"
-                         HorizontalContentAlignment="Center" />
-
-                <Button Grid.Column="6" Click="OnRefreshClick" IsDefault="True" VerticalAlignment="Center" Padding="10 3"
-                        Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}">
-                    <StackPanel Orientation="Horizontal">
-                        <Viewbox Width="14" Height="14" Margin="0 0 6 0">
-                            <Canvas Width="24" Height="24">
-                                <Path Fill="White" Data="{StaticResource ResetIcon}" />
-                            </Canvas>
-                        </Viewbox>
-                        <TextBlock Text="{DynamicResource UI_Refresh}" VerticalAlignment="Center" Foreground="White" />
-                    </StackPanel>
-                </Button>
-
-                <inputs:SearchTextBox Grid.Column="8" x:Name="SearchBox" Width="220" VerticalAlignment="Center"
-                                      Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                      Watermark="{DynamicResource UI_SearchByName}"
-                                      KeyDown="OnSearchKeyDown" ClearButtonClick="OnSearchCleared" />
-
-                <Button Grid.Column="9" Click="OnPrevSearchClick" VerticalAlignment="Center" Padding="5" Margin="4 0 0 0"
-                        ToolTip="{DynamicResource UI_Previous}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
-                    <Viewbox Width="16" Height="16">
-                        <Canvas Width="24" Height="24">
-                            <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource ArrowIcon}">
-                                <Path.RenderTransform>
-                                    <RotateTransform Angle="180" CenterX="12" CenterY="12" />
-                                </Path.RenderTransform>
-                            </Path>
-                        </Canvas>
-                    </Viewbox>
-                </Button>
-                <Button Grid.Column="10" Click="OnNextSearchClick" VerticalAlignment="Center" Padding="5"
-                        ToolTip="{DynamicResource UI_Next}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
-                    <Viewbox Width="16" Height="16">
-                        <Canvas Width="24" Height="24">
-                            <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource ArrowIcon}" />
-                        </Canvas>
-                    </Viewbox>
-                </Button>
-            </Grid>
+            <!-- パスを打ち込んで Enter で、そのアセットを中心に表示する -->
+            <TextBox Grid.Column="3" x:Name="PathBox" VerticalAlignment="Center" FontWeight="SemiBold" Padding="6 4"
+                     Text="{Binding RootPath, Mode=TwoWay, UpdateSourceTrigger=Explicit}"
+                     KeyDown="OnPathKeyDown" />
         </Grid>
 
         <!-- グラフ -->
-        <GroupBox Grid.Row="1" Margin="10 8 10 0" adonisExtensions:LayerExtension.Layer="2"
-                  Padding="{adonisUi:Space 0}" Background="Transparent">
-            <Grid ClipToBounds="True">
-                <ScrollViewer x:Name="MainScrollViewer"
-                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" PanningMode="None"
-                              Background="{DynamicResource {x:Static adonisUi:Brushes.Layer0BackgroundBrush}}"
-                              PreviewMouseWheel="OnPreviewMouseWheel"
-                              PreviewMouseLeftButtonDown="OnScrollViewerMouseLeftButtonDown"
-                              PreviewMouseLeftButtonUp="OnScrollViewerMouseLeftButtonUp"
-                              PreviewMouseMove="OnScrollViewerMouseMove">
-                    <Grid Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}" Margin="100">
-                        <Grid.Background>
-                            <DrawingBrush TileMode="Tile" Viewport="0,0,24,24" ViewportUnits="Absolute" Stretch="None">
-                                <DrawingBrush.Drawing>
-                                    <GeometryDrawing Brush="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}">
-                                        <GeometryDrawing.Geometry>
-                                            <EllipseGeometry Center="0,0" RadiusX="1" RadiusY="1" />
-                                        </GeometryDrawing.Geometry>
-                                    </GeometryDrawing>
-                                </DrawingBrush.Drawing>
-                            </DrawingBrush>
-                        </Grid.Background>
-                        <Grid.LayoutTransform>
-                            <ScaleTransform ScaleX="{Binding ZoomScale}" ScaleY="{Binding ZoomScale}" />
-                        </Grid.LayoutTransform>
+        <Grid Grid.Row="1" ClipToBounds="True" Background="{StaticResource GraphBackgroundBrush}">
+            <ScrollViewer x:Name="MainScrollViewer"
+                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" PanningMode="None"
+                          Background="{StaticResource GraphBackgroundBrush}" Focusable="False"
+                          PreviewMouseWheel="OnPreviewMouseWheel"
+                          PreviewMouseLeftButtonDown="OnScrollViewerMouseLeftButtonDown"
+                          PreviewMouseLeftButtonUp="OnScrollViewerMouseLeftButtonUp"
+                          PreviewMouseRightButtonDown="OnScrollViewerMouseRightButtonDown"
+                          PreviewMouseRightButtonUp="OnScrollViewerMouseRightButtonUp"
+                          PreviewMouseMove="OnScrollViewerMouseMove">
+                <Grid x:Name="GraphCanvas" Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}"
+                      Background="{StaticResource GraphGridBrush}">
+                    <Grid.LayoutTransform>
+                        <ScaleTransform ScaleX="{Binding ZoomScale}" ScaleY="{Binding ZoomScale}" />
+                    </Grid.LayoutTransform>
 
-                        <!-- 接続線 -->
-                        <ItemsControl ItemsSource="{Binding Connections}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Canvas />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Path Data="{Binding CurveData}" Stroke="{Binding Target.AccentBrush}"
-                                          StrokeThickness="1.5" Opacity="0.55" StrokeEndLineCap="Round" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                    <!-- 接続線（ハード参照は白、ソフト参照はピンク） -->
+                    <ItemsControl ItemsSource="{Binding Connections}" IsHitTestVisible="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Path Data="{Binding CurveData}" Stroke="{Binding Brush}" StrokeThickness="1.6" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-                        <!-- ノード -->
-                        <ItemsControl x:Name="NodesItemsControl" ItemsSource="{Binding FlatNodes}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Canvas />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemContainerStyle>
-                                <Style TargetType="ContentPresenter">
-                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
-                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
-                                </Style>
-                            </ItemsControl.ItemContainerStyle>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Width="250" Height="80" Style="{StaticResource ReferenceNodeCard}" Cursor="Hand" ToolTip="{Binding Path}"
-                                            MouseLeftButtonDown="OnNodeMouseLeftButtonDown"
-                                            MouseLeftButtonUp="OnNodeMouseLeftButtonUp"
-                                            MouseMove="OnNodeMouseMove">
-                                        <Border.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="{DynamicResource UI_OpenAsset}" Click="OnOpenAssetClick">
-                                                    <MenuItem.Icon>
-                                                        <Viewbox Width="16" Height="16">
-                                                            <Canvas Width="24" Height="24">
-                                                                <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource GoToIcon}" />
-                                                            </Canvas>
-                                                        </Viewbox>
-                                                    </MenuItem.Icon>
-                                                </MenuItem>
-                                                <MenuItem Header="{DynamicResource UI_CopyPath}" Click="OnCopyPathClick">
-                                                    <MenuItem.Icon>
-                                                        <Viewbox Width="16" Height="16">
-                                                            <Canvas Width="24" Height="24">
-                                                                <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource CopyIcon}" />
-                                                            </Canvas>
-                                                        </Viewbox>
-                                                    </MenuItem.Icon>
-                                                </MenuItem>
-                                            </ContextMenu>
-                                        </Border.ContextMenu>
+                    <!-- ノード -->
+                    <ItemsControl x:Name="NodesItemsControl" ItemsSource="{Binding FlatNodes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Width="{Binding Width}" Height="{Binding Height}" Background="Transparent" Cursor="Hand"
+                                      ToolTip="{Binding Path}" ToolTipService.IsEnabled="{Binding IsAsset}"
+                                      ContextMenuService.IsEnabled="{Binding IsAsset}"
+                                      MouseLeftButtonDown="OnNodeMouseLeftButtonDown"
+                                      MouseLeftButtonUp="OnNodeMouseLeftButtonUp"
+                                      MouseMove="OnNodeMouseMove">
+                                    <Grid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{DynamicResource UI_OpenAsset}" Click="OnOpenAssetClick">
+                                                <MenuItem.Icon>
+                                                    <Viewbox Width="16" Height="16">
+                                                        <Canvas Width="24" Height="24">
+                                                            <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource GoToIcon}" />
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="{DynamicResource UI_RefChain_MakeRoot}" Click="OnMakeRootClick">
+                                                <MenuItem.Icon>
+                                                    <Viewbox Width="16" Height="16">
+                                                        <Canvas Width="24" Height="24">
+                                                            <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource LocateMeIcon}" />
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="{DynamicResource UI_CopyPath}" Click="OnCopyPathClick">
+                                                <MenuItem.Icon>
+                                                    <Viewbox Width="16" Height="16">
+                                                        <Canvas Width="24" Height="24">
+                                                            <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource CopyIcon}" />
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                        </ContextMenu>
+                                    </Grid.ContextMenu>
 
-                                        <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="{x:Static local:ReferenceNode.HeaderGridHeight}" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <Border Grid.Row="0" Grid.RowSpan="2" Style="{StaticResource NodeFrame}" />
+
+                                    <!-- ヘッダー：アセットの種類の色の帯に、名前と種類 -->
+                                    <Border Grid.Row="0" Margin="1.5 1.5 1.5 0" CornerRadius="2 2 0 0" Background="{Binding HeaderBrush}">
+                                        <Grid Margin="7 0 8 0">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="77" />
-                                                <ColumnDefinition Width="2" />
+                                                <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-
-                                            <!-- サムネイル。画像が無いときは種別アイコンを大きく、あるときは右下に小さく出す -->
-                                            <Grid Grid.Column="0" Background="{DynamicResource {x:Static adonisUi:Brushes.Layer3BorderBrush}}">
-                                                <Image Stretch="Uniform" Source="{Binding PreviewImage}" />
-                                                <Path Stretch="Uniform" Data="{Binding IconData}" Fill="{Binding AccentBrush}" IsHitTestVisible="False">
-                                                    <Path.Style>
-                                                        <Style TargetType="{x:Type Path}">
-                                                            <Setter Property="Width" Value="36" />
-                                                            <Setter Property="Height" Value="36" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding HasPreview}" Value="True">
-                                                                    <Setter Property="Width" Value="14" />
-                                                                    <Setter Property="Height" Value="14" />
-                                                                    <Setter Property="HorizontalAlignment" Value="Right" />
-                                                                    <Setter Property="VerticalAlignment" Value="Bottom" />
-                                                                    <Setter Property="Margin" Value="0 0 4 4" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Path.Style>
-                                                </Path>
-                                            </Grid>
-
-                                            <!-- アセット種別の色帯 -->
-                                            <Rectangle Grid.Column="1" Fill="{Binding AccentBrush}" />
-
-                                            <Grid Grid.Column="2" Margin="6 5">
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="*" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-
-                                                <TextBlock Grid.Row="0" Text="{Binding Name}"
-                                                           FontSize="13" FontWeight="DemiBold" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" />
-                                                <TextBlock Grid.Row="1" Text="{Binding Path}" Margin="0 2 0 0" TextWrapping="Wrap"
-                                                           Style="{StaticResource NodeSubText}" />
-                                                <TextBlock Grid.Row="2" Text="{Binding TypeName}" Style="{StaticResource NodeSubText}" />
-                                            </Grid>
+                                            <Path Grid.Column="0" Width="14" Height="14" Margin="0 0 7 0" Stretch="Uniform" VerticalAlignment="Center"
+                                                  Data="{Binding IconData}" Fill="White" Opacity="0.85" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="White"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding DisplayType}" FontSize="9" Foreground="#D9FFFFFF"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Visibility="{Binding HasDisplayType, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            </StackPanel>
                                         </Grid>
                                     </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+
+                                    <!-- 本体：サムネイル。画像が無いときは種類のアイコンを大きく出す -->
+                                    <Border Grid.Row="1" Width="96" Height="96" Background="{StaticResource NodeThumbnailBrush}"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Visibility="{Binding HasBody, Converter={StaticResource BoolToVisibilityConverter}}">
+                                        <Grid>
+                                            <Image Stretch="Uniform" Source="{Binding PreviewImage}" />
+                                            <Path Stretch="Uniform" Data="{Binding IconData}" Fill="#D0D0D0" IsHitTestVisible="False">
+                                                <Path.Style>
+                                                    <Style TargetType="{x:Type Path}">
+                                                        <Setter Property="Width" Value="42" />
+                                                        <Setter Property="Height" Value="42" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding HasPreview}" Value="True">
+                                                                <Setter Property="Width" Value="12" />
+                                                                <Setter Property="Height" Value="12" />
+                                                                <Setter Property="HorizontalAlignment" Value="Left" />
+                                                                <Setter Property="VerticalAlignment" Value="Bottom" />
+                                                                <Setter Property="Margin" Value="4 0 0 4" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Path.Style>
+                                            </Path>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- ピン：左が入力（矢印と点）、右が出力（点）。線のある側だけ出す -->
+                                    <Grid Grid.Row="{Binding PinRow}" IsHitTestVisible="False">
+                                        <Path HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-4 0 0 0"
+                                              Data="M0,0 L7,5 L0,10 Z" Fill="{StaticResource NodePinBrush}"
+                                              Visibility="{Binding HasInput, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        <Ellipse HorizontalAlignment="Left" VerticalAlignment="Center" Margin="7 0 0 0" Width="7" Height="7"
+                                                 Fill="{StaticResource NodePinBrush}"
+                                                 Visibility="{Binding HasInput, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        <Ellipse HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0 0 7 0" Width="7" Height="7"
+                                                 Fill="{StaticResource NodePinBrush}"
+                                                 Visibility="{Binding HasOutput, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </Grid>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- 左上の設定欄 -->
+            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Padding="10 8" CornerRadius="3"
+                    Background="{StaticResource GraphPanelBrush}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="0 0 0 6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <inputs:SearchTextBox Grid.Column="0" x:Name="SearchBox" MinWidth="180" VerticalAlignment="Center"
+                                              Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              Watermark="{DynamicResource UI_SearchByName}"
+                                              KeyDown="OnSearchKeyDown" ClearButtonClick="OnSearchCleared" />
+                        <Button Grid.Column="1" Click="OnPrevSearchClick" VerticalAlignment="Center" Padding="4" Margin="4 0 0 0"
+                                ToolTip="{DynamicResource UI_Previous}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
+                            <Viewbox Width="14" Height="14">
+                                <Canvas Width="24" Height="24">
+                                    <Path Fill="{StaticResource GraphLabelBrush}" Data="{StaticResource ArrowIcon}">
+                                        <Path.RenderTransform>
+                                            <RotateTransform Angle="180" CenterX="12" CenterY="12" />
+                                        </Path.RenderTransform>
+                                    </Path>
+                                </Canvas>
+                            </Viewbox>
+                        </Button>
+                        <Button Grid.Column="2" Click="OnNextSearchClick" VerticalAlignment="Center" Padding="4"
+                                ToolTip="{DynamicResource UI_Next}" Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
+                            <Viewbox Width="14" Height="14">
+                                <Canvas Width="24" Height="24">
+                                    <Path Fill="{StaticResource GraphLabelBrush}" Data="{StaticResource ArrowIcon}" />
+                                </Canvas>
+                            </Viewbox>
+                        </Button>
                     </Grid>
-                </ScrollViewer>
 
-                <!-- 結果なし -->
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsEmpty}" Value="True">
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource UI_RefChain_ReferencerDepth}" Style="{StaticResource PanelLabel}" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource PanelNumber}"
+                             Text="{Binding ReferencerDepth, UpdateSourceTrigger=PropertyChanged}" />
 
-                    <Viewbox Width="48" Height="48" Opacity="0.35" HorizontalAlignment="Center">
-                        <Canvas Width="24" Height="24">
-                            <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource MagnifierIcon}" />
-                        </Canvas>
-                    </Viewbox>
-                    <TextBlock Text="{DynamicResource UI_NoReferencesFoundInOtherPackages}" Margin="0 10 0 0" FontSize="12" HorizontalAlignment="Center"
-                               Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
-                </StackPanel>
-            </Grid>
-        </GroupBox>
+                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource UI_RefChain_DependencyDepth}" Style="{StaticResource PanelLabel}" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource PanelNumber}"
+                             Text="{Binding DependencyDepth, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource UI_RefChain_BreadthLimit}" Style="{StaticResource PanelLabel}" />
+                    <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource PanelNumber}"
+                             Text="{Binding BreadthLimit, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource UI_RefChain_AssetType}" Style="{StaticResource PanelLabel}" />
+                    <ComboBox Grid.Row="4" Grid.Column="1" Width="96" Margin="0 2" SelectedValue="{Binding AssetTypeFilter}" SelectedValuePath="Tag"
+                              SelectionChanged="OnFilterChanged">
+                        <ComboBoxItem Content="{DynamicResource UI_All}" Tag="All" IsSelected="True" />
+                        <ComboBoxItem Content="{DynamicResource UI_Texture}" Tag="Texture" />
+                        <ComboBoxItem Content="{DynamicResource UI_Material}" Tag="Material" />
+                        <ComboBoxItem Content="{DynamicResource UI_Mesh}" Tag="Mesh" />
+                        <ComboBoxItem Content="{DynamicResource UI_Animation}" Tag="Animation" />
+                        <ComboBoxItem Content="{DynamicResource UI_Sound}" Tag="Sound" />
+                        <ComboBoxItem Content="{DynamicResource UI_Blueprint}" Tag="Blueprint" />
+                        <ComboBoxItem Content="{DynamicResource UI_ConfigIni}" Tag="Config (.ini)" />
+                    </ComboBox>
+
+                    <CheckBox Grid.Row="5" Grid.ColumnSpan="2" Margin="0 6 0 2" IsChecked="{Binding ShowHardReferences}" Click="OnSettingClick">
+                        <TextBlock Text="{DynamicResource UI_RefChain_ShowHard}" Foreground="{StaticResource GraphLabelBrush}" />
+                    </CheckBox>
+                    <CheckBox Grid.Row="6" Grid.ColumnSpan="2" Margin="0 2" IsChecked="{Binding ShowSoftReferences}" Click="OnSettingClick">
+                        <TextBlock Text="{DynamicResource UI_RefChain_ShowSoft}" Foreground="{StaticResource GraphLabelBrush}" />
+                    </CheckBox>
+                </Grid>
+            </Border>
+
+            <!-- 右上のズーム表示（Unreal と同じ段階） -->
+            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0 8 14 0" IsHitTestVisible="False"
+                       FontSize="20" FontWeight="SemiBold" Foreground="#80FFFFFF" Text="{Binding ZoomText}" />
+
+            <!-- 参照元も依存関係も無かったとき -->
+            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0 0 0 40" IsHitTestVisible="False"
+                       FontSize="13" Foreground="{StaticResource GraphDimTextBrush}"
+                       Text="{DynamicResource UI_NoReferencesFoundInOtherPackages}"
+                       Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibilityConverter}}" />
+        </Grid>
 
         <!-- ステータスバー -->
-        <Border Grid.Row="2" Margin="0 8 0 0" MinHeight="30"
+        <Border Grid.Row="2" MinHeight="28"
                 Background="{DynamicResource {x:Static adonisUi:Brushes.Layer1BackgroundBrush}}"
                 adonisExtensions:LayerExtension.IncreaseLayer="True">
             <Grid Margin="10 4">
@@ -384,36 +460,15 @@
                     </TextBlock.Style>
                 </TextBlock>
 
-                <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="11" MinWidth="42" TextAlignment="Right"
-                           Text="{Binding ZoomScale, StringFormat={}{0:P0}}"
-                           Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}" />
+                <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="11" Margin="12 0" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}"
+                           Text="{DynamicResource UI_ReferenceViewerHint}" />
 
-                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="8 0 0 0">
-                    <Button Click="OnZoomOutClick" Padding="4" ToolTip="{DynamicResource UI_ZoomOut}"
-                            Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
-                        <Viewbox Width="14" Height="14">
-                            <Canvas Width="24" Height="24">
-                                <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource MinusIcon}" />
-                            </Canvas>
-                        </Viewbox>
-                    </Button>
-                    <Button Click="OnZoomInClick" Padding="4" ToolTip="{DynamicResource UI_ZoomIn}"
-                            Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
-                        <Viewbox Width="14" Height="14">
-                            <Canvas Width="24" Height="24">
-                                <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource AddIcon}" />
-                            </Canvas>
-                        </Viewbox>
-                    </Button>
-                    <Button Click="OnResetViewClick" Padding="4" ToolTip="{DynamicResource UI_ResetView}"
-                            Style="{DynamicResource {x:Static adonisUi:Styles.ToolbarButton}}">
-                        <Viewbox Width="14" Height="14">
-                            <Canvas Width="24" Height="24">
-                                <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource LocateMeIcon}" />
-                            </Canvas>
-                        </Viewbox>
-                    </Button>
-                </StackPanel>
+                <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="11"
+                           Foreground="{DynamicResource {x:Static adonisUi:Brushes.DisabledForegroundBrush}}">
+                    <Run Text="{Binding NodeCount, Mode=OneWay, FallbackValue=0}" />
+                    <Run Text="{DynamicResource UI_Nodes}" />
+                </TextBlock>
             </Grid>
         </Border>
     </Grid>

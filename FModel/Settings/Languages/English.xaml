@@ -374,7 +374,7 @@
     <system:String x:Key="UI_RawString">Raw string</system:String>
     <system:String x:Key="UI_HowManyExportsAreDisplayedAtOnce">How many exports are displayed at once for packages holding more than 5000 of them. Raise it to read big packages in fewer pages, at the cost of memory and loading time (1-1000)</system:String>
     <system:String x:Key="UI_ReferenceViewer">Reference Viewer</system:String>
-    <system:String x:Key="UI_ReferenceViewerHint">Drag to pan, scroll to zoom, double-click a node to open the asset</system:String>
+    <system:String x:Key="UI_ReferenceViewerHint">Drag or right-drag to pan, scroll to zoom, double-click a node to show its references, right-click to open it</system:String>
     <system:String x:Key="UI_RefChain_Preparing">Preparing...</system:String>
     <system:String x:Key="UI_RefChain_ResolvingDependencies">Resolving dependencies (depth {0}/{1}, {2} found)</system:String>
     <system:String x:Key="UI_RefChain_SearchingReferencers">Searching referencers (depth {0}/{1}, {2} found)</system:String>
@@ -383,6 +383,17 @@
     <system:String x:Key="UI_RefChain_SummaryReferencers">{0} referencers</system:String>
     <system:String x:Key="UI_RefChain_Truncated">stopped at {0} assets per root</system:String>
     <system:String x:Key="UI_RefChain_Canceled">Canceled</system:String>
+    <system:String x:Key="UI_RefChain_ReferencerDepth">Search Referencers Depth</system:String>
+    <system:String x:Key="UI_RefChain_DependencyDepth">Search Dependencies Depth</system:String>
+    <system:String x:Key="UI_RefChain_BreadthLimit">Search Breadth Limit</system:String>
+    <system:String x:Key="UI_RefChain_AssetType">Asset Type</system:String>
+    <system:String x:Key="UI_RefChain_ShowHard">Show Hard References</system:String>
+    <system:String x:Key="UI_RefChain_ShowSoft">Show Soft References</system:String>
+    <system:String x:Key="UI_RefChain_MakeRoot">Show References of This Asset</system:String>
+    <system:String x:Key="UI_RefChain_MoreAssets">+ {0} more</system:String>
+    <system:String x:Key="UI_RefChain_NotFound">'{0}' was not found</system:String>
+    <system:String x:Key="UI_RefChain_Back">Back</system:String>
+    <system:String x:Key="UI_RefChain_Forward">Forward</system:String>
     <system:String x:Key="UI_Referencers">Referencers</system:String>
     <system:String x:Key="UI_References">References</system:String>
     <system:String x:Key="UI_Refresh">Refresh</system:String>
@@ -578,6 +589,7 @@
     <system:String x:Key="UI_Worlds">Worlds</system:String>
     <system:String x:Key="UI_YouAreUpToDate">You are up to date</system:String>
     <system:String x:Key="UI_YouCanOnlyUseBackupFiles">You can only use backup files when loading new &amp; modified archives. FModel will compare your local archives with the backup file you selected to filter packages and only show what you asked. We provide pre-created backups for some popular games but you can still create your own that will store information about all the game's packages at time T, for later use.</system:String>
+    <system:String x:Key="UI_Zoom">Zoom</system:String>
     <system:String x:Key="UI_ZoomIn">Zoom In</system:String>
     <system:String x:Key="UI_ZoomOut">Zoom Out</system:String>
     <system:String x:Key="UI_EditJsonAsUAsset">Edit JSON and Export as .uasset</system:String>

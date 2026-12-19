@@ -1,18 +1,19 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
-using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using AdonisUI.Controls;
@@ -31,26 +32,57 @@ using Serilog;
 
 namespace FModel.Views
 {
+    /// <summary>
+    /// Unreal Engine の参照ビューアと同じく、対象のアセットを中心に、参照元を左へ・依存関係を右へ同時に広げて描く。
+    /// ノードをダブルクリックするとそのアセットを中心に描き直し、戻る／進むで行き来できる
+    /// </summary>
     public partial class ReferenceChainWindow : AdonisWindow, INotifyPropertyChanged
     {
+        // Unreal のグラフエディターと同じ固定のズーム段階
+        private static readonly (double Scale, string Name)[] ZoomLevels =
+        {
+            (0.100, "-12"), (0.125, "-11"), (0.150, "-10"), (0.175, "-9"), (0.200, "-8"), (0.225, "-7"),
+            (0.250, "-6"), (0.375, "-5"), (0.500, "-4"), (0.675, "-3"), (0.750, "-2"), (0.875, "-1"),
+            (1.000, "1:1"), (1.250, "+1"), (1.375, "+2"), (1.500, "+3"), (1.675, "+4"), (1.750, "+5"),
+            (1.875, "+6"), (2.000, "+7")
+        };
+        private const int ZoomOneToOne = 12;
+
+        // ノードの配置に関する寸法
+        private const double MinNodeWidth = 150;
+        private const double MaxNodeWidth = 380;
+        private const double ColumnGap = 300;   // 列と列（深さ）の間隔
+        private const double RowGap = 24;       // 同じ列に並ぶノード同士の間隔
+        private const double RootGap = 120;     // 複数のアセットを開いたときの、アセットごとのグラフの間隔
+        private const double NodeMargin = 600;  // グラフの周りの余白（グリッドを広く見せるため）
+
+        // 線の色。ハード参照は白、ソフト参照はピンク、「残り N 件」へは灰色
+        private static readonly Brush HardWireBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xDC, 0xDC, 0xD2)));
+        private static readonly Brush SoftWireBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xB0, 0x4E, 0x8C)));
+        private static readonly Brush MoreWireBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x70, 0x70, 0x70)));
+        private static readonly Brush MoreHeaderBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3A)));
+        private static readonly Brush MoreOutlineBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x6A, 0x6A, 0x6A)));
+
         private bool _isLoading;
         private ObservableCollection<ReferenceNode> _flatNodes;
         private ObservableCollection<NodeConnection> _connections;
-        private int _searchMode;
         private string _assetTypeFilter = "All";
-        private int _maxDepth = 3;
+        private int _referencerDepth = 1;
+        private int _dependencyDepth = 1;
+        private int _breadthLimit = 20;
+        private bool _showHardReferences = true;
+        private bool _showSoftReferences = true;
         private int _progressValue;
         private int _progressMax = 100;
         private string _progressText = "Preparing...";
         private string _searchText;
-        private string _rootLabel;
+        private string _rootPath;
         private string _searchStatus;
         private bool _hasLoaded;
-        private readonly IList _selectedItems;
         private double _canvasWidth;
         private double _canvasHeight;
-        private double _zoomScale = 1.0;
-        private Dictionary<string, Geometry> _iconCache;
+        private int _zoomIndex = ZoomOneToOne;
+        private readonly Dictionary<string, Geometry> _iconCache;
         private List<ReferenceNode> _rootNodes;
         private List<ReferenceNode> _searchResults = new List<ReferenceNode>();
         private int _currentSearchIndex = -1;
@@ -58,19 +90,22 @@ namespace FModel.Views
         private CancellationTokenSource _loadCts;
         private Task _loadTask;
         private bool _isClosed;
+        private ReferenceNode _selectedNode;
+
+        // 表示中のアセットと、戻る／進むの履歴
+        private List<GameFile> _roots = new List<GameFile>();
+        private readonly List<List<GameFile>> _history = new List<List<GameFile>>();
+        private int _historyIndex = -1;
+
+        // いま描いているグラフを作ったときの条件。変わったときだけ読み込み直す
+        private (int Referencers, int Dependencies, string Filter, bool Hard, bool Soft)? _loadedQuery;
+        private int _laidOutBreadth;
 
         public static readonly RoutedCommand FindCommand = new RoutedCommand();
 
-        // ノードのカードと配置に関する寸法
-        private const double NodeWidth = 250;
-        private const double NodeHeight = 80;
-        private const double ColumnGap = 320;      // 深さ方向（列と列）の間隔
-        private const double RowGap = 48;          // 同じ列に並ぶノード同士の間隔
-        private const double ColumnStagger = 36;   // 列内で互い違いにずらす量
-        private const double NodeMargin = 60;      // グラフ全体の余白
-
-        // Dragging variables
+        // ドラッグ
         private bool _isDraggingView;
+        private bool _isRightPanning;
         private Point _lastViewMousePosition;
         private bool _isDraggingNode;
         private ReferenceNode _draggingNode;
@@ -89,18 +124,22 @@ namespace FModel.Views
             set { _flatNodes = value; OnPropertyChanged(); OnPropertyChanged(nameof(NodeCount)); OnPropertyChanged(nameof(IsEmpty)); }
         }
 
-        // ヘッダーに表示するノード数
-        public int NodeCount => _flatNodes?.Count ?? 0;
+        // ステータスバーに表示するノード数（「残り N 件」は数えない）
+        public int NodeCount => _flatNodes?.Count(n => !n.IsShowMore) ?? 0;
 
-        // 読み込み済みで結果が空のときだけプレースホルダーを出す
-        public bool IsEmpty => _hasLoaded && !_isLoading && NodeCount == 0;
+        // 読み込み済みで、どのアセットにも参照元・依存関係が無いときだけメッセージを出す
+        public bool IsEmpty => _hasLoaded && !_isLoading && _rootNodes != null &&
+                               _rootNodes.All(r => r.Children.Count == 0 && r.Referencers.Count == 0);
 
-        // ヘッダーに表示する対象アセット名
-        public string RootLabel
+        // ツールバーのパス欄
+        public string RootPath
         {
-            get => _rootLabel;
-            private set { _rootLabel = value; OnPropertyChanged(); }
+            get => _rootPath;
+            set { _rootPath = value; OnPropertyChanged(); }
         }
+
+        public bool CanGoBack => _historyIndex > 0;
+        public bool CanGoForward => _historyIndex >= 0 && _historyIndex < _history.Count - 1;
 
         // ステータスバーに表示する検索結果
         public string SearchStatus
@@ -127,28 +166,44 @@ namespace FModel.Views
             set { _canvasHeight = value; OnPropertyChanged(); }
         }
 
-        public double ZoomScale
+        public double ZoomScale => ZoomLevels[_zoomIndex].Scale;
+
+        public string ZoomText => $"{Localize("UI_Zoom", "Zoom")} {ZoomLevels[_zoomIndex].Name}";
+
+        public int ReferencerDepth
         {
-            get => _zoomScale;
-            set { _zoomScale = Math.Max(0.1, Math.Min(10.0, value)); OnPropertyChanged(); }
+            get => _referencerDepth;
+            set { _referencerDepth = Math.Clamp(value, 0, 50); OnPropertyChanged(); }
         }
 
-        public int SearchMode
+        public int DependencyDepth
         {
-            get => _searchMode;
-            set { _searchMode = value; OnPropertyChanged(); }
+            get => _dependencyDepth;
+            set { _dependencyDepth = Math.Clamp(value, 0, 50); OnPropertyChanged(); }
+        }
+
+        public int BreadthLimit
+        {
+            get => _breadthLimit;
+            set { _breadthLimit = Math.Clamp(value, 1, 1000); OnPropertyChanged(); }
+        }
+
+        public bool ShowHardReferences
+        {
+            get => _showHardReferences;
+            set { _showHardReferences = value; OnPropertyChanged(); }
+        }
+
+        public bool ShowSoftReferences
+        {
+            get => _showSoftReferences;
+            set { _showSoftReferences = value; OnPropertyChanged(); }
         }
 
         public string AssetTypeFilter
         {
             get => _assetTypeFilter;
             set { _assetTypeFilter = value; OnPropertyChanged(); }
-        }
-
-        public int MaxDepth
-        {
-            get => _maxDepth;
-            set { _maxDepth = value; OnPropertyChanged(); }
         }
 
         public int ProgressValue
@@ -179,7 +234,6 @@ namespace FModel.Views
         {
             InitializeComponent();
             DataContext = this;
-            _selectedItems = selectedItems;
 
             // アセットエクスプローラーと同じアイコンセットを使う
             _iconCache = new Dictionary<string, Geometry>();
@@ -197,15 +251,198 @@ namespace FModel.Views
                 _iconCache[resKey] = g;
             }
 
-            RootLabel = _selectedItems is { Count: 1 } && _selectedItems[0] is GameFile single
-                ? single.Path
-                : $"{_selectedItems?.Count ?? 0} assets";
+            var roots = selectedItems?.OfType<GameFile>().ToList() ?? new List<GameFile>();
+            _history.Add(roots);
+            _historyIndex = 0;
+            SetRoots(roots);
 
             CommandBindings.Add(new CommandBinding(FindCommand, OnFindCommand));
 
             // ウィンドウ表示後に非同期で読み込みを開始
             Loaded += async (s, e) => await LoadReferencesAsync();
         }
+
+        #region navigation
+
+        private void SetRoots(List<GameFile> roots)
+        {
+            _roots = roots;
+            RootPath = roots.Count == 1 ? roots[0].Path : $"{roots.Count} assets";
+            OnPropertyChanged(nameof(CanGoBack));
+            OnPropertyChanged(nameof(CanGoForward));
+        }
+
+        // 指定したアセットを中心に描き直す。進む側の履歴は捨てる
+        private void Navigate(List<GameFile> roots)
+        {
+            if (roots.Count == 0) return;
+            if (roots.Count == _roots.Count && roots.Zip(_roots).All(p => p.First.Path.Equals(p.Second.Path, StringComparison.OrdinalIgnoreCase)))
+                return;
+
+            if (_historyIndex < _history.Count - 1)
+                _history.RemoveRange(_historyIndex + 1, _history.Count - _historyIndex - 1);
+            _history.Add(roots);
+            _historyIndex = _history.Count - 1;
+
+            SetRoots(roots);
+            _ = LoadReferencesAsync();
+        }
+
+        private void GoBack()
+        {
+            if (!CanGoBack) return;
+            _historyIndex--;
+            SetRoots(_history[_historyIndex]);
+            _ = LoadReferencesAsync();
+        }
+
+        private void GoForward()
+        {
+            if (!CanGoForward) return;
+            _historyIndex++;
+            SetRoots(_history[_historyIndex]);
+            _ = LoadReferencesAsync();
+        }
+
+        private void OnBackClick(object sender, RoutedEventArgs e) => GoBack();
+
+        private void OnForwardClick(object sender, RoutedEventArgs e) => GoForward();
+
+        private void OnRefreshClick(object sender, RoutedEventArgs e) => _ = LoadReferencesAsync();
+
+        // マウスの戻る／進むボタン
+        private void OnWindowPreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.XButton1)
+            {
+                GoBack();
+                e.Handled = true;
+            }
+            else if (e.ChangedButton == MouseButton.XButton2)
+            {
+                GoForward();
+                e.Handled = true;
+            }
+        }
+
+        // Alt+←/→ で戻る／進む、F5 で更新、Home で全体を表示
+        private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (Keyboard.Modifiers == ModifierKeys.Alt && key == Key.Left)
+            {
+                GoBack();
+                e.Handled = true;
+            }
+            else if (Keyboard.Modifiers == ModifierKeys.Alt && key == Key.Right)
+            {
+                GoForward();
+                e.Handled = true;
+            }
+            else if (key == Key.F5)
+            {
+                _ = LoadReferencesAsync();
+                e.Handled = true;
+            }
+            else if (key == Key.Home && Keyboard.FocusedElement is not TextBox)
+            {
+                FitToView();
+                e.Handled = true;
+            }
+        }
+
+        // パス欄で Enter を押すと、そのアセットを中心に表示する
+        private void OnPathKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                PathBox.GetBindingExpression(TextBox.TextProperty)?.UpdateTarget();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+
+            var text = PathBox.Text?.Trim();
+            if (string.IsNullOrEmpty(text)) return;
+
+            if (TryResolveAsset(text, out var file))
+            {
+                Navigate(new List<GameFile> { file });
+            }
+            else
+            {
+                SearchStatus = string.Format(Localize("UI_RefChain_NotFound", "'{0}' was not found"), text);
+            }
+        }
+
+        private static bool TryResolveAsset(string text, out GameFile file)
+        {
+            file = null;
+            var provider = ApplicationService.ApplicationView.CUE4Parse?.Provider;
+            if (provider == null) return false;
+
+            // "/Game/Foo/Bar.Bar" のようなオブジェクトのパスも受け付ける
+            var path = text.Replace('\\', '/').Trim('"');
+            var slash = path.LastIndexOf('/');
+            var dot = path.LastIndexOf('.');
+            var withoutObject = dot > slash ? path[..dot] : path;
+
+            foreach (var candidate in new[] { path, withoutObject, withoutObject + ".uasset", withoutObject + ".umap" }.Distinct())
+            {
+                if (provider.TryGetGameFile(candidate, out file)) return true;
+                if (provider.TryGetGameFile(candidate.TrimStart('/'), out file)) return true;
+            }
+
+            return false;
+        }
+
+        #endregion
+
+        #region settings
+
+        // 深さ・幅制限は Enter かフォーカスが外れたときに反映する
+        private void OnSettingKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter) return;
+            (sender as TextBox)?.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            ApplySettings();
+            e.Handled = true;
+        }
+
+        private void OnSettingLostFocus(object sender, KeyboardFocusChangedEventArgs e) => ApplySettings();
+
+        private void OnSettingClick(object sender, RoutedEventArgs e) => ApplySettings();
+
+        private void OnFilterChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // SelectedValue のバインドが反映されてから見る
+            if (IsLoaded) Dispatcher.BeginInvoke(ApplySettings, DispatcherPriority.Background);
+        }
+
+        private void ApplySettings()
+        {
+            if (!_hasLoaded && !_isLoading) return;
+
+            var query = (ReferencerDepth, DependencyDepth, AssetTypeFilter, ShowHardReferences, ShowSoftReferences);
+            if (_loadedQuery != query)
+            {
+                _ = LoadReferencesAsync();
+                return;
+            }
+
+            // 幅制限だけなら読み込み直さずに並べ直す
+            if (_laidOutBreadth != BreadthLimit && _rootNodes != null && !_isLoading)
+            {
+                ClearSearchHighlights();
+                LayoutNodes();
+            }
+        }
+
+        #endregion
+
+        #region search
 
         private void OnFindCommand(object sender, ExecutedRoutedEventArgs e)
         {
@@ -231,79 +468,14 @@ namespace FModel.Views
             SearchStatus = null;
         }
 
-        // ズーム操作（ビューの中心を保つ）
-        private void OnZoomInClick(object sender, RoutedEventArgs e) => ZoomAtViewportCenter(1.2);
-
-        private void OnZoomOutClick(object sender, RoutedEventArgs e) => ZoomAtViewportCenter(1.0 / 1.2);
-
-        private void OnResetViewClick(object sender, RoutedEventArgs e)
-        {
-            ZoomScale = 1.0;
-            MainScrollViewer.UpdateLayout();
-
-            var root = _rootNodes?.FirstOrDefault();
-            if (root != null) CenterOnNode(root);
-            else
-            {
-                MainScrollViewer.ScrollToHorizontalOffset(0);
-                MainScrollViewer.ScrollToVerticalOffset(0);
-            }
-        }
-
-        // 指定したノードが画面の中央に来るようにスクロールする
-        private void CenterOnNode(ReferenceNode node)
-        {
-            Dispatcher.Invoke(() =>
-            {
-                MainScrollViewer.UpdateLayout();
-
-                // グラフの Grid には Margin="100" が付いている
-                const double margin = 100;
-                var scale = ZoomScale;
-                var x = node.X * scale + margin - (MainScrollViewer.ViewportWidth - NodeWidth * scale) / 2;
-                var y = node.Y * scale + margin - (MainScrollViewer.ViewportHeight - NodeHeight * scale) / 2;
-
-                MainScrollViewer.ScrollToHorizontalOffset(Math.Max(0, x));
-                MainScrollViewer.ScrollToVerticalOffset(Math.Max(0, y));
-            }, DispatcherPriority.Loaded);
-        }
-
-        private void ZoomAtViewportCenter(double factor)
-        {
-            var oldZoom = ZoomScale;
-            var centerX = MainScrollViewer.HorizontalOffset + MainScrollViewer.ViewportWidth / 2;
-            var centerY = MainScrollViewer.VerticalOffset + MainScrollViewer.ViewportHeight / 2;
-
-            ZoomScale = oldZoom * factor;
-            var ratio = ZoomScale / oldZoom;
-
-            MainScrollViewer.UpdateLayout();
-            MainScrollViewer.ScrollToHorizontalOffset(centerX * ratio - MainScrollViewer.ViewportWidth / 2);
-            MainScrollViewer.ScrollToVerticalOffset(centerY * ratio - MainScrollViewer.ViewportHeight / 2);
-        }
-
         private void OnSearchKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter)
-            {
-                OnSearchClick(sender, e);
-            }
+            if (e.Key == Key.Enter) PerformSearch(true, true);
         }
 
-        private void OnSearchClick(object sender, RoutedEventArgs e)
-        {
-            PerformSearch(true, true);
-        }
+        private void OnNextSearchClick(object sender, RoutedEventArgs e) => PerformSearch(true, false);
 
-        private void OnNextSearchClick(object sender, RoutedEventArgs e)
-        {
-            PerformSearch(true, false);
-        }
-
-        private void OnPrevSearchClick(object sender, RoutedEventArgs e)
-        {
-            PerformSearch(false, false);
-        }
+        private void OnPrevSearchClick(object sender, RoutedEventArgs e) => PerformSearch(false, false);
 
         private void PerformSearch(bool forward, bool newSearch)
         {
@@ -315,14 +487,13 @@ namespace FModel.Views
 
             if (newSearch || _searchResults.Count == 0 || _searchResults.All(n => n.Name.IndexOf(SearchText, StringComparison.OrdinalIgnoreCase) < 0))
             {
-                // 新規検索または検索条件変更
                 if (FlatNodes == null) return;
-                
-                // 既存のハイライトをクリア
+
                 foreach (var n in FlatNodes) n.IsHighlighted = false;
 
-                _searchResults = FlatNodes.Where(n => n.Name.IndexOf(SearchText, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                _searchResults = FlatNodes.Where(n => !n.IsShowMore && n.Name.IndexOf(SearchText, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
                 _currentSearchIndex = -1;
+                newSearch = true;
 
                 if (_searchResults.Count == 0)
                 {
@@ -331,13 +502,9 @@ namespace FModel.Views
                 }
             }
 
-            // 前のハイライトを消す
             if (_currentSearchIndex >= 0 && _currentSearchIndex < _searchResults.Count)
-            {
                 _searchResults[_currentSearchIndex].IsHighlighted = false;
-            }
 
-            // インデックス更新
             if (newSearch)
             {
                 _currentSearchIndex = 0;
@@ -353,45 +520,72 @@ namespace FModel.Views
             node.IsHighlighted = true;
             SearchStatus = $"{_currentSearchIndex + 1} / {_searchResults.Count} — {node.Name}";
 
-            if (node != null)
+            // 小さすぎて読めないときは 1:1 まで寄せる
+            if (_zoomIndex < ZoomOneToOne) SetZoomIndex(ZoomOneToOne);
+            Dispatcher.Invoke(() =>
             {
-                // ヒットしたノードを拡大表示
-                ZoomScale = 1.5;
-                
-                // レイアウト更新を待ってからスクロール位置を計算・移動
-                Dispatcher.Invoke(() =>
-                {
-                    MainScrollViewer.UpdateLayout();
-
-                    double margin = 100;
-                    double scale = ZoomScale;
-                    double nodeWidth = NodeWidth;
-                    double nodeHeight = NodeHeight;
-
-                    double targetX = (node.X * scale) + margin - (MainScrollViewer.ViewportWidth - (nodeWidth * scale)) / 2;
-                    double targetY = (node.Y * scale) + margin - (MainScrollViewer.ViewportHeight - (nodeHeight * scale)) / 2;
-
-                    SmoothScrollTo(targetX, targetY);
-                }, DispatcherPriority.Loaded);
-            }
+                MainScrollViewer.UpdateLayout();
+                var (x, y) = CenterOffsetOf(node);
+                SmoothScrollTo(x, y);
+            }, DispatcherPriority.Loaded);
         }
 
-        private void OnRefreshClick(object sender, RoutedEventArgs e)
+        #endregion
+
+        #region view
+
+        private void SetZoomIndex(int index)
         {
-            _ = LoadReferencesAsync();
+            _zoomIndex = Math.Clamp(index, 0, ZoomLevels.Length - 1);
+            OnPropertyChanged(nameof(ZoomScale));
+            OnPropertyChanged(nameof(ZoomText));
+        }
+
+        private (double X, double Y) CenterOffsetOf(ReferenceNode node)
+        {
+            var scale = ZoomScale;
+            return ((node.X + node.Width / 2) * scale - MainScrollViewer.ViewportWidth / 2,
+                    (node.Y + node.Height / 2) * scale - MainScrollViewer.ViewportHeight / 2);
+        }
+
+        // グラフ全体が収まる段階（1:1 まで）に縮めて中央に置く
+        private void FitToView()
+        {
+            if (FlatNodes is not { Count: > 0 }) return;
+
+            MainScrollViewer.UpdateLayout();
+            var viewportWidth = MainScrollViewer.ViewportWidth;
+            var viewportHeight = MainScrollViewer.ViewportHeight;
+            if (viewportWidth <= 0 || viewportHeight <= 0) return;
+
+            var minX = FlatNodes.Min(n => n.X);
+            var minY = FlatNodes.Min(n => n.Y);
+            var maxX = FlatNodes.Max(n => n.X + n.Width);
+            var maxY = FlatNodes.Max(n => n.Y + n.Height);
+
+            // 左上の設定欄に重ならないよう、少し余白を取る
+            var fit = Math.Min(viewportWidth / (maxX - minX + 160), viewportHeight / (maxY - minY + 160));
+            var index = 0;
+            for (var i = 0; i <= ZoomOneToOne; i++)
+            {
+                if (ZoomLevels[i].Scale <= fit) index = i;
+            }
+
+            SetZoomIndex(index);
+            MainScrollViewer.UpdateLayout();
+
+            var scale = ZoomScale;
+            MainScrollViewer.ScrollToHorizontalOffset((minX + maxX) / 2 * scale - viewportWidth / 2);
+            MainScrollViewer.ScrollToVerticalOffset((minY + maxY) / 2 * scale - viewportHeight / 2);
         }
 
         private void SmoothScrollTo(double targetX, double targetY)
         {
-            if (_scrollClock != null)
-            {
-                _scrollClock.Controller.Stop();
-            }
+            _scrollClock?.Controller.Stop();
 
             var startX = MainScrollViewer.HorizontalOffset;
             var startY = MainScrollViewer.VerticalOffset;
 
-            // アニメーションの作成
             var animation = new DoubleAnimation(0.0, 1.0, new Duration(TimeSpan.FromMilliseconds(500)))
             {
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut }
@@ -407,6 +601,194 @@ namespace FModel.Views
             };
             _scrollClock.Controller.Begin();
         }
+
+        // ホイールでカーソルの位置を中心に一段ずつ拡大縮小する
+        private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control) return;
+
+            e.Handled = true;
+            var mousePos = e.GetPosition(GraphCanvas);
+            var viewportMousePos = e.GetPosition(MainScrollViewer);
+
+            var previous = _zoomIndex;
+            SetZoomIndex(_zoomIndex + (e.Delta > 0 ? 1 : -1));
+            if (previous == _zoomIndex) return;
+
+            MainScrollViewer.UpdateLayout();
+            var scale = ZoomScale;
+            MainScrollViewer.ScrollToHorizontalOffset(mousePos.X * scale - viewportMousePos.X);
+            MainScrollViewer.ScrollToVerticalOffset(mousePos.Y * scale - viewportMousePos.Y);
+        }
+
+        private static bool IsPointerOnNode(object source)
+        {
+            var current = source as DependencyObject;
+            while (current != null)
+            {
+                if (current is FrameworkElement fe && fe.DataContext is ReferenceNode)
+                    return true;
+                current = current is Visual ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current);
+            }
+            return false;
+        }
+
+        // 何もないところの左ドラッグでも、右ドラッグ（Unreal と同じ）でも動かせる
+        private void OnScrollViewerMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (IsPointerOnNode(e.OriginalSource)) return;
+
+            SelectNode(null);
+            _lastViewMousePosition = e.GetPosition(MainScrollViewer);
+            _isDraggingView = true;
+            MainScrollViewer.CaptureMouse();
+            e.Handled = true;
+        }
+
+        private void OnScrollViewerMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isDraggingView) return;
+
+            _isDraggingView = false;
+            MainScrollViewer.ReleaseMouseCapture();
+            e.Handled = true;
+        }
+
+        private void OnScrollViewerMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // ノードの上では右クリックメニューを出す
+            if (IsPointerOnNode(e.OriginalSource)) return;
+
+            _lastViewMousePosition = e.GetPosition(MainScrollViewer);
+            _isRightPanning = true;
+            MainScrollViewer.CaptureMouse();
+            e.Handled = true;
+        }
+
+        private void OnScrollViewerMouseRightButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_isRightPanning) return;
+
+            _isRightPanning = false;
+            MainScrollViewer.ReleaseMouseCapture();
+            e.Handled = true;
+        }
+
+        private void OnScrollViewerMouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isDraggingView && !_isRightPanning) return;
+
+            var currentPos = e.GetPosition(MainScrollViewer);
+            var delta = currentPos - _lastViewMousePosition;
+
+            MainScrollViewer.ScrollToHorizontalOffset(MainScrollViewer.HorizontalOffset - delta.X);
+            MainScrollViewer.ScrollToVerticalOffset(MainScrollViewer.VerticalOffset - delta.Y);
+            _lastViewMousePosition = currentPos;
+            e.Handled = true;
+        }
+
+        #endregion
+
+        #region nodes
+
+        private void SelectNode(ReferenceNode node)
+        {
+            if (_selectedNode != null) _selectedNode.IsSelected = false;
+            _selectedNode = node;
+            if (node != null) node.IsSelected = true;
+        }
+
+        // クリックで選択、ドラッグで移動、ダブルクリックでそのアセットを中心に表示（Unreal と同じ）
+        private void OnNodeMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is not FrameworkElement element || element.DataContext is not ReferenceNode node) return;
+            e.Handled = true;
+
+            if (node.IsShowMore)
+            {
+                if (node.IsReferencerSide) node.ParentNode.ShowAllReferencers = true;
+                else node.ParentNode.ShowAllChildren = true;
+                ClearSearchHighlights();
+                LayoutNodes();
+                return;
+            }
+
+            if (e.ClickCount == 2)
+            {
+                EndNodeDrag();
+                MakeRoot(node);
+                return;
+            }
+
+            SelectNode(node);
+            _draggingNode = node;
+            _draggingElement = element;
+            _lastNodeMousePosition = e.GetPosition(MainScrollViewer);
+            _isDraggingNode = true;
+            element.CaptureMouse();
+        }
+
+        private void OnNodeMouseLeftButtonUp(object sender, MouseButtonEventArgs e) => EndNodeDrag();
+
+        private void EndNodeDrag()
+        {
+            _isDraggingNode = false;
+            _draggingElement?.ReleaseMouseCapture();
+            _draggingElement = null;
+            _draggingNode = null;
+        }
+
+        private void OnNodeMouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_isDraggingNode || _draggingNode == null) return;
+
+            var currentPos = e.GetPosition(MainScrollViewer);
+            var delta = currentPos - _lastNodeMousePosition;
+
+            _draggingNode.X = Math.Max(0, _draggingNode.X + delta.X / ZoomScale);
+            _draggingNode.Y = Math.Max(0, _draggingNode.Y + delta.Y / ZoomScale);
+
+            CanvasWidth = Math.Max(CanvasWidth, _draggingNode.X + _draggingNode.Width + NodeMargin);
+            CanvasHeight = Math.Max(CanvasHeight, _draggingNode.Y + _draggingNode.Height + NodeMargin);
+
+            foreach (var conn in Connections)
+            {
+                if (conn.Source == _draggingNode || conn.Target == _draggingNode)
+                    UpdateConnection(conn);
+            }
+
+            _lastNodeMousePosition = currentPos;
+        }
+
+        private void MakeRoot(ReferenceNode node)
+        {
+            if (node == null || node.IsShowMore) return;
+            if (ApplicationService.ApplicationView.CUE4Parse.Provider.TryGetGameFile(node.Path, out var gameFile))
+                Navigate(new List<GameFile> { gameFile });
+        }
+
+        private static ReferenceNode NodeOf(object sender) =>
+            (sender as FrameworkElement)?.DataContext as ReferenceNode;
+
+        private void OnOpenAssetClick(object sender, RoutedEventArgs e)
+        {
+            if (NodeOf(sender) is not { IsShowMore: false } node) return;
+            if (ApplicationService.ApplicationView.CUE4Parse.Provider.TryGetGameFile(node.Path, out var gameFile))
+            {
+                ApplicationService.ThreadWorkerView.Begin(cancellationToken => ApplicationService.ApplicationView.CUE4Parse.Extract(cancellationToken, gameFile, true));
+            }
+        }
+
+        private void OnMakeRootClick(object sender, RoutedEventArgs e) => MakeRoot(NodeOf(sender));
+
+        private void OnCopyPathClick(object sender, RoutedEventArgs e)
+        {
+            if (NodeOf(sender) is { IsShowMore: false } node) Clipboard.SetText(node.Path);
+        }
+
+        #endregion
+
+        #region loading
 
         private async Task LoadReferencesAsync()
         {
@@ -430,13 +812,19 @@ namespace FModel.Views
             var token = cts.Token;
             IsLoading = true;
             ClearSearchHighlights();
+            SelectNode(null);
             FlatNodes = null;
             Connections = null;
 
-            var searchMode = SearchMode;
-            var maxDepth = Math.Max(1, MaxDepth);
+            var referencerDepth = ReferencerDepth;
+            var dependencyDepth = DependencyDepth;
             var filter = AssetTypeFilter;
-            ProgressMax = maxDepth;
+            var showHard = ShowHardReferences;
+            var showSoft = ShowSoftReferences;
+            var roots = _roots.ToList();
+            _loadedQuery = (referencerDepth, dependencyDepth, filter, showHard, showSoft);
+
+            ProgressMax = Math.Max(1, referencerDepth + dependencyDepth);
             ProgressValue = 0;
             ProgressText = Localize("UI_RefChain_Preparing", "Preparing...");
 
@@ -457,31 +845,29 @@ namespace FModel.Views
                 {
                     var provider = ApplicationService.ApplicationView.CUE4Parse.Provider;
                     var graph = PackageReferenceGraph.Get(provider);
-                    var builder = new ReferenceTreeBuilder(this, provider, graph, filter, maxDepth, progress, token);
+                    var builder = new ReferenceTreeBuilder(this, provider, graph, filter, showHard, showSoft, progress, token);
 
                     var nodes = new List<ReferenceNode>();
-                    foreach (var item in _selectedItems)
+                    foreach (var root in roots)
                     {
-                        if (item is not GameFile gameFile) continue;
                         token.ThrowIfCancellationRequested();
-                        nodes.Add(searchMode == 0 ? builder.BuildDependencies(gameFile) : builder.BuildReferencers(gameFile));
+                        nodes.Add(builder.Build(root, referencerDepth, dependencyDepth));
                     }
 
-                    return (Nodes: nodes, builder.FoundCount, builder.Truncated);
+                    return (Nodes: nodes, builder.ReferencerCount, builder.DependencyCount, builder.Truncated);
                 }, token);
 
                 token.ThrowIfCancellationRequested();
                 _rootNodes = result.Nodes;
-                LayoutNodes(_rootNodes);
+                LayoutNodes();
 
-                summary = string.Format(Localize(searchMode == 0 ? "UI_RefChain_SummaryDependencies" : "UI_RefChain_SummaryReferencers", "{0} assets"), result.FoundCount);
+                summary = string.Format(Localize("UI_RefChain_SummaryReferencers", "{0} referencers"), result.ReferencerCount) + " / " +
+                          string.Format(Localize("UI_RefChain_SummaryDependencies", "{0} dependencies"), result.DependencyCount);
                 if (result.Truncated)
                     summary += " — " + string.Format(Localize("UI_RefChain_Truncated", "stopped at {0} assets per root"), ReferenceTreeBuilder.MaxNodesPerRoot);
 
-                // 読み込み直後は対象アセットのノードが画面中央に来るようにする
-                ZoomScale = 1.0;
-                var focus = _rootNodes.FirstOrDefault();
-                if (focus != null) CenterOnNode(focus);
+                // 読み込み直後はグラフ全体が見えるようにする（Unreal と同じ）
+                await Dispatcher.InvokeAsync(FitToView, DispatcherPriority.Loaded);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -491,7 +877,7 @@ namespace FModel.Views
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "Failed to resolve the references of {Root}", RootLabel);
+                Log.Error(ex, "Failed to resolve the references of {Root}", RootPath);
                 if (!_isClosed)
                     AdonisUI.Controls.MessageBox.Show(this, $"An error occurred while resolving references:\n{ex.Message}", "Error", AdonisUI.Controls.MessageBoxButton.OK, AdonisUI.Controls.MessageBoxImage.Error);
             }
@@ -516,302 +902,215 @@ namespace FModel.Views
             base.OnClosed(e);
         }
 
-        // UEFN の参照ビューアのように、深さごとの列に分けつつ親を子の中央に置いて上下へ広げる
-        private void LayoutNodes(List<ReferenceNode> rootNodes)
+        #endregion
+
+        #region layout
+
+        /// <summary>
+        /// 一回の並べ直しの間だけ使う、表示するノードの一覧と高さの覚え書き。
+        /// キーの bool は左（参照元）側かどうか
+        /// </summary>
+        private sealed class LayoutPass
         {
-            var flatList = new List<ReferenceNode>();
-            var connectionList = new List<NodeConnection>();
-            var heights = new Dictionary<ReferenceNode, double>();
+            public readonly Dictionary<(ReferenceNode, bool), List<ReferenceNode>> Visible = new();
+            public readonly Dictionary<(ReferenceNode, bool), double> Heights = new();
+            public double PixelsPerDip;
+        }
+
+        // 対象のアセットを真ん中に、参照元を左の列へ、依存関係を右の列へ深さごとに並べる
+        private void LayoutNodes()
+        {
+            var flat = new List<ReferenceNode>();
+            var connections = new List<NodeConnection>();
+            var pass = new LayoutPass { PixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip };
+            _laidOutBreadth = BreadthLimit;
 
             var top = NodeMargin;
-            foreach (var root in rootNodes)
+            foreach (var root in _rootNodes ?? new List<ReferenceNode>())
             {
-                var height = MeasureSubtree(root, heights);
-                PlaceSubtree(root, 0, 0, top, height, flatList, connectionList, heights);
-                top += height + RowGap * 2;
+                PrepareNode(root, pass);
+
+                var rightWidths = new List<double>();
+                CollectColumnWidths(root, false, 0, rightWidths, pass);
+                var leftWidths = new List<double>();
+                CollectColumnWidths(root, true, 0, leftWidths, pass);
+
+                var band = Math.Max(root.Height, Math.Max(MeasureBand(root, false, pass), MeasureBand(root, true, pass)));
+                var rootX = NodeMargin + leftWidths.Sum(w => w + ColumnGap);
+                root.X = rootX;
+                root.Y = top + (band - root.Height) / 2;
+                flat.Add(root);
+
+                // 右の列は左端を、左の列は右端を揃える（線がつながる側を揃える）
+                var rightColumns = new List<double>();
+                var x = rootX + root.Width + ColumnGap;
+                foreach (var w in rightWidths)
+                {
+                    rightColumns.Add(x);
+                    x += w + ColumnGap;
+                }
+
+                var leftColumns = new List<double>();
+                x = rootX - ColumnGap;
+                foreach (var w in leftWidths)
+                {
+                    leftColumns.Add(x);
+                    x -= w + ColumnGap;
+                }
+
+                PlaceChildren(root, false, 0, top, band, rightColumns, flat, connections, pass);
+                PlaceChildren(root, true, 0, top, band, leftColumns, flat, connections, pass);
+                top += band + RootGap;
             }
 
-            FlatNodes = new ObservableCollection<ReferenceNode>(flatList);
-            Connections = new ObservableCollection<NodeConnection>(connectionList);
-
-            if (flatList.Count > 0)
+            // 線がつながっている側にだけピンを出す
+            foreach (var node in flat)
             {
-                CanvasWidth = flatList.Max(n => n.X) + NodeWidth + NodeMargin;
-                CanvasHeight = flatList.Max(n => n.Y) + NodeHeight + NodeMargin;
+                node.HasInput = false;
+                node.HasOutput = false;
+            }
+            foreach (var conn in connections)
+            {
+                conn.Source.HasOutput = true;
+                conn.Target.HasInput = true;
+            }
+
+            FlatNodes = new ObservableCollection<ReferenceNode>(flat);
+            Connections = new ObservableCollection<NodeConnection>(connections);
+
+            if (flat.Count > 0)
+            {
+                CanvasWidth = flat.Max(n => n.X + n.Width) + NodeMargin;
+                CanvasHeight = flat.Max(n => n.Y + n.Height) + NodeMargin;
             }
         }
 
-        // 「+N assets」を含む、実際に描画する子ノードの数
-        private static int VisibleChildCount(ReferenceNode node)
+        // 幅制限を超えたぶんは「残り N 件」のノードにまとめる
+        private List<ReferenceNode> VisibleOf(ReferenceNode node, bool left, LayoutPass pass)
         {
-            var count = Math.Min(node.Children.Count, node.VisibleChildrenCount);
-            if (node.Children.Count > node.VisibleChildrenCount) count++;
-            return count;
+            if (pass.Visible.TryGetValue((node, left), out var list)) return list;
+
+            var all = left ? node.Referencers : node.Children;
+            var showAll = left ? node.ShowAllReferencers : node.ShowAllChildren;
+            list = showAll || all.Count <= BreadthLimit ? all.ToList() : all.Take(BreadthLimit).ToList();
+            if (list.Count < all.Count)
+                list.Add(CreateShowMoreNode(node, left, all.Count - list.Count));
+
+            foreach (var child in list) PrepareNode(child, pass);
+            pass.Visible[(node, left)] = list;
+            return list;
         }
 
-        // サブツリーが必要とする高さを先に測っておく（親を子の中央に置くため）
-        private double MeasureSubtree(ReferenceNode node, Dictionary<ReferenceNode, double> heights)
+        // ノードとその先が縦に占める高さ（親を子の中央に置くため）
+        private double MeasureBand(ReferenceNode node, bool left, LayoutPass pass)
         {
-            if (heights.TryGetValue(node, out var cached)) return cached;
+            if (pass.Heights.TryGetValue((node, left), out var height)) return height;
 
-            var height = NodeHeight;
-            if (VisibleChildCount(node) > 0)
-            {
-                var total = 0.0;
-                foreach (var child in node.Children.Take(node.VisibleChildrenCount))
-                    total += MeasureSubtree(child, heights) + RowGap;
+            var children = VisibleOf(node, left, pass);
+            height = node.Height;
+            if (children.Count > 0)
+                height = Math.Max(height, children.Sum(c => MeasureBand(c, left, pass) + RowGap) - RowGap);
 
-                // 「+N assets」のぶん
-                if (node.Children.Count > node.VisibleChildrenCount) total += NodeHeight + RowGap;
-
-                height = Math.Max(NodeHeight, total - RowGap);
-            }
-
-            heights[node] = height;
+            pass.Heights[(node, left)] = height;
             return height;
         }
 
-        private void PlaceSubtree(ReferenceNode node, int depth, int indexInGroup, double top, double height,
-            List<ReferenceNode> flatList, List<NodeConnection> connections, Dictionary<ReferenceNode, double> heights)
+        // widths[d] は深さ d + 1 の列の幅
+        private void CollectColumnWidths(ReferenceNode node, bool left, int depth, List<double> widths, LayoutPass pass)
         {
-            // 列をきっちり揃えず互い違いにずらして、ぎっしり並んで見えないようにする
-            node.X = depth * (NodeWidth + ColumnGap) + NodeMargin + (indexInGroup % 2 == 1 ? ColumnStagger : 0);
-            node.Y = top + (height - NodeHeight) / 2;
-            flatList.Add(node);
-
-            var children = node.Children.Take(node.VisibleChildrenCount).ToList();
-            var hasShowMore = node.Children.Count > node.VisibleChildrenCount;
-            if (children.Count == 0 && !hasShowMore) return;
-
-            var childrenHeight = children.Sum(c => MeasureSubtree(c, heights) + RowGap)
-                                 + (hasShowMore ? NodeHeight + RowGap : 0) - RowGap;
-            var childTop = top + (height - childrenHeight) / 2;
-
-            for (var i = 0; i < children.Count; i++)
+            foreach (var child in VisibleOf(node, left, pass))
             {
-                var child = children[i];
-                var childHeight = MeasureSubtree(child, heights);
-                PlaceSubtree(child, depth + 1, i, childTop, childHeight, flatList, connections, heights);
-                connections.Add(NewConnection(node, child));
-                childTop += childHeight + RowGap;
+                while (widths.Count <= depth) widths.Add(0);
+                widths[depth] = Math.Max(widths[depth], child.Width);
+                CollectColumnWidths(child, left, depth + 1, widths, pass);
             }
+        }
 
-            if (!hasShowMore) return;
+        private void PlaceChildren(ReferenceNode node, bool left, int depth, double bandTop, double bandHeight,
+            List<double> columns, List<ReferenceNode> flat, List<NodeConnection> connections, LayoutPass pass)
+        {
+            var children = VisibleOf(node, left, pass);
+            if (children.Count == 0) return;
 
-            var remaining = node.Children.Count - node.VisibleChildrenCount;
-            var showMoreNode = new ReferenceNode
+            var total = children.Sum(c => MeasureBand(c, left, pass) + RowGap) - RowGap;
+            var y = bandTop + (bandHeight - total) / 2;
+            foreach (var child in children)
             {
-                Name = $"+ {remaining} assets",
+                var height = MeasureBand(child, left, pass);
+                child.X = left ? columns[depth] - child.Width : columns[depth];
+                child.Y = y + (height - child.Height) / 2;
+                flat.Add(child);
+
+                // 線は常に参照する側（左）から参照される側（右）へ引く
+                connections.Add(left ? NewConnection(child, node, child) : NewConnection(node, child, child));
+                PlaceChildren(child, left, depth + 1, y, height, columns, flat, connections, pass);
+                y += height + RowGap;
+            }
+        }
+
+        private ReferenceNode CreateShowMoreNode(ReferenceNode parent, bool left, int remaining)
+        {
+            return new ReferenceNode
+            {
+                Name = string.Format(Localize("UI_RefChain_MoreAssets", "+ {0} more"), remaining),
                 Path = string.Empty,
                 IsShowMore = true,
-                ParentNode = node,
-                X = (depth + 1) * (NodeWidth + ColumnGap) + NodeMargin + (children.Count % 2 == 1 ? ColumnStagger : 0),
-                Y = childTop,
-                AccentBrush = TryFindResource(AdonisUI.Brushes.DisabledForegroundBrush) as Brush ?? Brushes.DimGray
+                IsReferencerSide = left,
+                ParentNode = parent,
+                HeaderBrush = MoreHeaderBrush,
+                OutlineBrush = MoreOutlineBrush
             };
-            if (_iconCache.TryGetValue("NoteIcon", out var icon)) showMoreNode.IconData = icon;
-
-            flatList.Add(showMoreNode);
-            connections.Add(NewConnection(node, showMoreNode));
         }
 
-        private static NodeConnection NewConnection(ReferenceNode source, ReferenceNode target) => new()
+        // 幅は名前と種類の長さに合わせる（Unreal のノードと同じく、長い名前ほど広い）
+        private void PrepareNode(ReferenceNode node, LayoutPass pass)
         {
-            Source = source,
-            Target = target,
-            X1 = source.X + NodeWidth,
-            Y1 = source.Y + NodeHeight / 2,
-            X2 = target.X,
-            Y2 = target.Y + NodeHeight / 2
-        };
+            node.Height = node.HasBody ? ReferenceNode.HeaderHeight + ReferenceNode.BodyHeight : ReferenceNode.HeaderHeight;
+            if (node.Width > 0) return;
 
-        // Zooming
-        private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+            var title = MeasureText(node.Name, 12, FontWeights.SemiBold, pass.PixelsPerDip);
+            var type = node.HasDisplayType ? MeasureText(node.DisplayType, 9, FontWeights.Normal, pass.PixelsPerDip) : 0;
+            var width = Math.Max(title, type) + 7 + 14 + 7 + 8 + 6; // 左の余白・アイコン・間・右の余白・枠
+            node.Width = Math.Ceiling(Math.Clamp(width, MinNodeWidth, MaxNodeWidth));
+        }
+
+        private double MeasureText(string text, double size, FontWeight weight, double pixelsPerDip)
         {
-            var scrollViewer = (ScrollViewer)sender;
+            var formatted = new FormattedText(text ?? string.Empty, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                new Typeface(FontFamily, FontStyles.Normal, weight, FontStretches.Normal), size, Brushes.Black, pixelsPerDip);
+            return formatted.WidthIncludingTrailingWhitespace;
+        }
 
-            // Ctrlキーが押されている場合は通常のスクロール動作を行う（上下移動）
-            if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        private static NodeConnection NewConnection(ReferenceNode source, ReferenceNode target, ReferenceNode edgeOwner)
+        {
+            var conn = new NodeConnection
             {
-                return;
-            }
-
-            e.Handled = true;
-            if (scrollViewer.Content is not FrameworkElement grid) return;
-
-            var mousePos = e.GetPosition(grid);
-            var viewportMousePos = e.GetPosition(scrollViewer);
-
-            var currentZoom = ZoomScale;
-            var zoomFactor = 1.1;
-            if (e.Delta < 0) zoomFactor = 1.0 / zoomFactor;
-            
-            var newZoom = Math.Max(0.1, Math.Min(10.0, currentZoom * zoomFactor));
-            ZoomScale = newZoom;
-            scrollViewer.UpdateLayout();
-
-            scrollViewer.ScrollToHorizontalOffset((grid.Margin.Left + mousePos.X * newZoom) - viewportMousePos.X);
-            scrollViewer.ScrollToVerticalOffset((grid.Margin.Top + mousePos.Y * newZoom) - viewportMousePos.Y);
+                Source = source,
+                Target = target,
+                Brush = edgeOwner.IsShowMore ? MoreWireBrush : edgeOwner.IsSoft ? SoftWireBrush : HardWireBrush
+            };
+            UpdateConnection(conn);
+            return conn;
         }
 
-        // View Panning (Left Click)
-        private bool IsPointerOnNode(object source)
+        // 出力のピン（右の点）から入力のピン（左の矢印）へ
+        private static void UpdateConnection(NodeConnection conn)
         {
-            var current = source as DependencyObject;
-            while (current != null)
-            {
-                if (current is FrameworkElement fe && fe.DataContext is ReferenceNode)
-                    return true;
-                current = VisualTreeHelper.GetParent(current);
-            }
-            return false;
+            conn.X1 = conn.Source.X + conn.Source.Width - 10.5;
+            conn.Y1 = conn.Source.Y + conn.Source.PinY;
+            conn.X2 = conn.Target.X - 4;
+            conn.Y2 = conn.Target.Y + conn.Target.PinY;
         }
 
-        // スクロールバー上のクリックはビューのドラッグにしない（つまみの操作が反転してしまうため）
-        private static bool IsPointerOnScrollBar(object source)
-        {
-            var current = source as DependencyObject;
-            while (current != null)
-            {
-                if (current is System.Windows.Controls.Primitives.ScrollBar)
-                    return true;
-                current = current is Visual ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current);
-            }
-            return false;
-        }
-
-        private void OnScrollViewerMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            if (IsPointerOnNode(e.OriginalSource) || IsPointerOnScrollBar(e.OriginalSource)) return;
-
-            _lastViewMousePosition = e.GetPosition(MainScrollViewer);
-            _isDraggingView = true;
-            MainScrollViewer.CaptureMouse();
-            e.Handled = true;
-        }
-
-        private void OnScrollViewerMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-        {
-            if (!_isDraggingView) return;
-
-            _isDraggingView = false;
-            MainScrollViewer.ReleaseMouseCapture();
-            e.Handled = true;
-        }
-
-        private void OnScrollViewerMouseMove(object sender, MouseEventArgs e)
-        {
-            if (_isDraggingView)
-            {
-                var currentPos = e.GetPosition(MainScrollViewer);
-                var delta = currentPos - _lastViewMousePosition;
-                // ドラッグ方向とスクロール方向を合わせる(逆になってたの修正)
-                MainScrollViewer.ScrollToHorizontalOffset(MainScrollViewer.HorizontalOffset - delta.X);
-                MainScrollViewer.ScrollToVerticalOffset(MainScrollViewer.VerticalOffset - delta.Y);
-                _lastViewMousePosition = currentPos;
-                e.Handled = true;
-            }
-        }
-
-        // Node Dragging
-        private void OnNodeMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            if (sender is FrameworkElement element && element.DataContext is ReferenceNode node)
-            {
-                if (node.IsShowMore)
-                {
-                    node.ParentNode.VisibleChildrenCount = node.ParentNode.Children.Count;
-                    LayoutNodes(_rootNodes);
-                    return;
-                }
-
-                if (e.ClickCount == 2)
-                {
-                    e.Handled = true;
-                    if (ApplicationService.ApplicationView.CUE4Parse.Provider.TryGetGameFile(node.Path, out var gameFile))
-                    {
-                        ApplicationService.ThreadWorkerView.Begin(cancellationToken => ApplicationService.ApplicationView.CUE4Parse.Extract(cancellationToken, gameFile, true));
-                    }
-                    return;
-                }
-
-                _draggingNode = node;
-                _draggingElement = element;
-                _lastNodeMousePosition = e.GetPosition(MainScrollViewer);
-                _isDraggingNode = true;
-                element.CaptureMouse();
-                e.Handled = true;
-            }
-        }
-
-        private void OnNodeMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-        {
-            _isDraggingNode = false;
-            _draggingElement?.ReleaseMouseCapture();
-            _draggingElement = null;
-            _draggingNode = null;
-        }
-
-        private void OnOpenAssetClick(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem menuItem && menuItem.DataContext is ReferenceNode node)
-            {
-                if (ApplicationService.ApplicationView.CUE4Parse.Provider.TryGetGameFile(node.Path, out var gameFile))
-                {
-                    ApplicationService.ThreadWorkerView.Begin(cancellationToken => ApplicationService.ApplicationView.CUE4Parse.Extract(cancellationToken, gameFile, true));
-                }
-            }
-        }
-
-        private void OnCopyPathClick(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem menuItem && menuItem.DataContext is ReferenceNode node)
-            {
-                Clipboard.SetText(node.Path);
-            }
-        }
-
-        private void OnNodeMouseMove(object sender, MouseEventArgs e)
-        {
-            if (_isDraggingNode && _draggingNode != null)
-            {
-                var currentPos = e.GetPosition(MainScrollViewer);
-                var delta = currentPos - _lastNodeMousePosition;
-                
-                // Adjust delta by ZoomScale
-                _draggingNode.X += delta.X / ZoomScale;
-                _draggingNode.Y += delta.Y / ZoomScale;
-
-                // Expand canvas if dragged outside
-                CanvasWidth = Math.Max(CanvasWidth, _draggingNode.X + 300);
-                CanvasHeight = Math.Max(CanvasHeight, _draggingNode.Y + 150);
-
-                // Update connections
-                foreach (var conn in Connections)
-                {
-                    if (conn.Source == _draggingNode)
-                    {
-                        conn.X1 = _draggingNode.X + NodeWidth;
-                        conn.Y1 = _draggingNode.Y + NodeHeight / 2;
-                    }
-                    else if (conn.Target == _draggingNode)
-                    {
-                        conn.X2 = _draggingNode.X;
-                        conn.Y2 = _draggingNode.Y + NodeHeight / 2;
-                    }
-                }
-
-                _lastNodeMousePosition = currentPos;
-            }
-        }
+        #endregion
 
         /// <summary>
-        /// 深さごとに幅優先でツリーを作る。依存先・参照元はコンテナヘッダー（IoStore）とインポートマップ（pak）から引くので、
+        /// 深さごとに幅優先で辿る。依存先・参照元はコンテナヘッダー（IoStore）とインポートマップ（pak）から引くので、
         /// 参照元の検索でも全パッケージを読み込まない
         /// </summary>
         private sealed class ReferenceTreeBuilder
         {
-            // 広く使われるアセットだとゲームのほぼ全体が並ぶので、ルートごとに打ち切る
+            // 広く使われるアセットだとゲームのほぼ全体が並ぶので、向きごとに打ち切る
             public const int MaxNodesPerRoot = 3000;
             private const int MaxPreviews = 100;
 
@@ -819,13 +1118,15 @@ namespace FModel.Views
             private readonly AbstractVfsFileProvider _provider;
             private readonly PackageReferenceGraph _graph;
             private readonly string _filter;
-            private readonly int _maxDepth;
+            private readonly bool _showHard;
+            private readonly bool _showSoft;
             private readonly IProgress<(int Depth, string Text)> _progress;
             private readonly CancellationToken _token;
             private readonly ParallelOptions _parallel;
             private int _previews;
 
-            public int FoundCount { get; private set; }
+            public int ReferencerCount { get; private set; }
+            public int DependencyCount { get; private set; }
             public bool Truncated { get; private set; }
 
             private sealed class Item
@@ -836,16 +1137,18 @@ namespace FModel.Views
                 public IPackage Package;
                 public string ClassName;
                 public PackageKey Key;
+                public bool IsReferencer;
             }
 
             public ReferenceTreeBuilder(ReferenceChainWindow owner, AbstractVfsFileProvider provider, PackageReferenceGraph graph,
-                string filter, int maxDepth, IProgress<(int Depth, string Text)> progress, CancellationToken token)
+                string filter, bool showHard, bool showSoft, IProgress<(int Depth, string Text)> progress, CancellationToken token)
             {
                 _owner = owner;
                 _provider = provider;
                 _graph = graph;
                 _filter = filter;
-                _maxDepth = maxDepth;
+                _showHard = showHard;
+                _showSoft = showSoft;
                 _progress = progress;
                 _token = token;
                 _parallel = new ParallelOptions { CancellationToken = token };
@@ -853,71 +1156,95 @@ namespace FModel.Views
 
             private bool IsFiltered => !string.IsNullOrEmpty(_filter) && _filter != "All";
 
-            public ReferenceNode BuildDependencies(GameFile root)
+            public ReferenceNode Build(GameFile root, int referencerDepth, int dependencyDepth)
+            {
+                var rootItem = NewItem(root, null, default, false, false);
+                Load(rootItem, dependencyDepth > 0);
+                rootItem.Node.IsRoot = true;
+
+                if (dependencyDepth > 0 && (_showHard || _showSoft))
+                    BuildDependencies(rootItem, dependencyDepth);
+
+                // 参照元はコンテナヘッダーとインポートマップから引くので、ハード参照だけ
+                if (referencerDepth > 0 && _showHard)
+                    BuildReferencers(rootItem, referencerDepth, dependencyDepth);
+
+                return rootItem.Node;
+            }
+
+            private void BuildDependencies(Item rootItem, int maxDepth)
             {
                 var format = Localize("UI_RefChain_ResolvingDependencies", "Resolving dependencies (depth {0}/{1}, {2} found)");
-                var rootItem = NewItem(root, null, default);
-                Load(rootItem, true);
-
-                var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { root.Path };
+                var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { rootItem.File.Path };
                 var level = new List<Item> { rootItem };
                 var count = 0;
-                for (var depth = 1; depth <= _maxDepth && level.Count > 0 && !Truncated; depth++)
+                var truncated = false;
+                for (var depth = 1; depth <= maxDepth && level.Count > 0 && !truncated; depth++)
                 {
-                    _progress.Report((depth - 1, string.Format(format, depth, _maxDepth, count)));
+                    _progress.Report((depth - 1, string.Format(format, depth, maxDepth, count)));
 
-                    var dependencies = new List<GameFile>[level.Count];
+                    var dependencies = new List<(GameFile File, bool Soft)>[level.Count];
                     Parallel.For(0, level.Count, _parallel, i =>
                     {
                         var item = level[i];
                         dependencies[i] = [];
                         if (item.Package == null) return;
 
-                        dependencies[i].AddRange(_graph.GetHardDependencies(item.File, item.Package));
-                        dependencies[i].AddRange(_graph.GetSoftDependencies(item.Package));
+                        var hard = _graph.GetHardDependencies(item.File, item.Package);
+                        if (_showHard)
+                            dependencies[i].AddRange(hard.Select(f => (f, false)));
+
+                        if (_showSoft)
+                        {
+                            // ハードでも参照しているものはハードとして扱う
+                            var hardPaths = new HashSet<string>(hard.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
+                            dependencies[i].AddRange(_graph.GetSoftDependencies(item.Package)
+                                .Where(f => !hardPaths.Contains(f.Path))
+                                .Select(f => (f, true)));
+                        }
+
                         item.Package = null; // エクスポートまで読んだパッケージは早めに手放す
                     });
 
                     var next = new List<Item>();
-                    for (var i = 0; i < level.Count && !Truncated; i++)
+                    for (var i = 0; i < level.Count && !truncated; i++)
                     {
-                        foreach (var dependency in dependencies[i].OrderBy(d => d.Path, StringComparer.OrdinalIgnoreCase))
+                        foreach (var dependency in dependencies[i].OrderBy(d => d.File.Path, StringComparer.OrdinalIgnoreCase))
                         {
-                            if (visited.Contains(dependency.Path)) continue;
+                            if (visited.Contains(dependency.File.Path)) continue;
                             if (count + next.Count >= MaxNodesPerRoot)
                             {
-                                Truncated = true;
+                                truncated = true;
                                 break;
                             }
 
-                            visited.Add(dependency.Path);
-                            next.Add(NewItem(dependency, level[i].Node, default));
+                            visited.Add(dependency.File.Path);
+                            next.Add(NewItem(dependency.File, level[i].Node, default, false, dependency.Soft));
                         }
                     }
 
                     // 最後の深さでは種類が分かればよいので、パッケージを持ち続けない
-                    LoadAll(next, depth < _maxDepth);
+                    LoadAll(next, depth < maxDepth);
                     level = Attach(next);
                     count += level.Count;
                 }
 
-                FoundCount += count;
-                return rootItem.Node;
+                rootItem.Package = null;
+                DependencyCount += count;
+                Truncated |= truncated;
             }
 
-            public ReferenceNode BuildReferencers(GameFile root)
+            private void BuildReferencers(Item rootItem, int maxDepth, int progressOffset)
             {
                 var format = Localize("UI_RefChain_SearchingReferencers", "Searching referencers (depth {0}/{1}, {2} found)");
-                var rootItem = NewItem(root, null, default);
-                Load(rootItem, false);
-
                 var indexing = new ActionProgress<string>(text => _progress.Report((-1, text)));
-                var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { root.Path };
+                var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { rootItem.File.Path };
                 var level = new List<Item> { rootItem };
                 var count = 0;
-                for (var depth = 1; depth <= _maxDepth && level.Count > 0 && !Truncated; depth++)
+                var truncated = false;
+                for (var depth = 1; depth <= maxDepth && level.Count > 0 && !truncated; depth++)
                 {
-                    _progress.Report((depth - 1, string.Format(format, depth, _maxDepth, count)));
+                    _progress.Report((progressOffset + depth - 1, string.Format(format, depth, maxDepth, count)));
 
                     var referencers = _graph.FindReferencers(level.Select(i => i.Key).ToList(), indexing, _token);
                     var next = new List<Item>();
@@ -926,12 +1253,12 @@ namespace FModel.Views
                         if (visited.Contains(referencer.File.Path)) continue;
                         if (count + next.Count >= MaxNodesPerRoot)
                         {
-                            Truncated = true;
+                            truncated = true;
                             break;
                         }
 
                         visited.Add(referencer.File.Path);
-                        next.Add(NewItem(referencer.File, level[referencer.ParentIndex].Node, referencer.Key));
+                        next.Add(NewItem(referencer.File, level[referencer.ParentIndex].Node, referencer.Key, true, false));
                     }
 
                     // 次の深さの検索はパッケージIDで足りるので、読み込みは種類と見た目のためだけ
@@ -940,16 +1267,17 @@ namespace FModel.Views
                     count += level.Count;
                 }
 
-                FoundCount += count;
-                return rootItem.Node;
+                ReferencerCount += count;
+                Truncated |= truncated;
             }
 
-            private static Item NewItem(GameFile file, ReferenceNode parent, PackageKey key) => new()
+            private static Item NewItem(GameFile file, ReferenceNode parent, PackageKey key, bool referencer, bool soft) => new()
             {
-                Node = new ReferenceNode { Name = file.Name, Path = file.Path },
+                Node = new ReferenceNode { Name = file.Name, Path = file.Path, IsSoft = soft },
                 Parent = parent,
                 File = file,
-                Key = new PackageKey(key.Id, file.Path)
+                Key = new PackageKey(key.Id, file.Path),
+                IsReferencer = referencer
             };
 
             private void LoadAll(List<Item> items, bool keepPackage)
@@ -966,7 +1294,9 @@ namespace FModel.Views
                     item.Key = new PackageKey(item.Key.Id ?? PackageKey.From(item.File, package).Id, item.File.Path);
                     item.ClassName = GetMainClassName(package, item.File);
                     item.Node.TypeName = item.ClassName;
-                    item.Node.AccentBrush = GetBrushForClass(item.ClassName);
+                    var (header, outline) = GetNodeBrushes(item.ClassName);
+                    item.Node.HeaderBrush = header;
+                    item.Node.OutlineBrush = outline;
                     item.Node.IconData = _owner.GetIconForClass(item.ClassName);
 
                     if (item.ClassName != null && (item.ClassName.Contains("Texture") || item.ClassName.Contains("RenderTarget")) &&
@@ -993,7 +1323,8 @@ namespace FModel.Views
                 foreach (var item in items)
                 {
                     if (IsFiltered && !IsTypeMatch(item.ClassName, _filter)) continue;
-                    item.Parent.Children.Add(item.Node);
+                    if (item.IsReferencer) item.Parent.Referencers.Add(item.Node);
+                    else item.Parent.Children.Add(item.Node);
                     attached.Add(item);
                 }
 
@@ -1063,70 +1394,131 @@ namespace FModel.Views
             return null;
         }
 
-        // アセットエクスプローラー（FileToGeometryConverter）と同じアイコン / 色を返す
-        private static (string Icon, string Brush) GetStyleForClass(string className)
+        // アセットエクスプローラー（FileToGeometryConverter）と同じアイコンを返す
+        private static string GetIconKeyForClass(string className)
         {
-            if (string.IsNullOrEmpty(className)) return ("AssetIcon", "NeutralBrush");
+            if (string.IsNullOrEmpty(className)) return "AssetIcon";
 
             return className switch
             {
                 "Texture2D" or "TextureCube" or "TextureCubeArray" or "Texture2DArray"
-                    or "VirtualTexture2D" or "TextureRenderTarget2D" => ("TextureIconAlt", "TextureBrush"),
+                    or "VirtualTexture2D" or "TextureRenderTarget2D" => "TextureIconAlt",
 
-                "StaticMesh" => ("StaticMeshIconAlt", "NeutralBrush"),
-                "SkeletalMesh" => ("SkeletalMeshIconAlt", "NeutralBrush"),
-                "CustomizableObject" => ("StaticMeshIconAlt", "CustomizableObjectBrush"),
-                "NaniteDisplacedMesh" => ("StaticMeshIconAlt", "NaniteDisplacedMeshBrush"),
+                "StaticMesh" or "CustomizableObject" or "NaniteDisplacedMesh" => "StaticMeshIconAlt",
+                "SkeletalMesh" => "SkeletalMeshIconAlt",
 
-                "Material" or "MaterialInstanceConstant" => ("MaterialIcon", "MaterialBrush"),
-                "MaterialFunction" => ("MaterialFunctionIcon", "MaterialBrush"),
-                "MaterialParameterCollection" => ("MaterialParameterCollectionIcon", "MaterialBrush"),
-                "PhysicalMaterial" => ("MaterialIcon", "NeutralBrush"),
+                "Material" or "MaterialInstanceConstant" or "PhysicalMaterial" => "MaterialIcon",
+                "MaterialFunction" => "MaterialFunctionIcon",
+                "MaterialParameterCollection" => "MaterialParameterCollectionIcon",
 
-                "WidgetBlueprintGeneratedClass" => ("BlueprintIcon", "BlueprintWidgetBrush"),
-                "AnimBlueprintGeneratedClass" => ("BlueprintIcon", "BlueprintAnimBrush"),
-                "RigVMBlueprintGeneratedClass" => ("BlueprintIcon", "BlueprintRigVMBrush"),
-                "UserDefinedEnum" => ("BlueprintIcon", "UserDefinedEnumBrush"),
-                "UserDefinedStruct" => ("BlueprintIcon", "UserDefinedStructBrush"),
+                "WidgetBlueprintGeneratedClass" or "AnimBlueprintGeneratedClass" or "RigVMBlueprintGeneratedClass"
+                    or "UserDefinedEnum" or "UserDefinedStruct" => "BlueprintIcon",
 
-                "Skeleton" => ("SkeletonIcon", "NeutralBrush"),
-                "PhysicsAsset" => ("PhysicsIcon", "NeutralBrush"),
+                "Skeleton" => "SkeletonIcon",
+                "PhysicsAsset" => "PhysicsIcon",
 
-                "World" or "Level" => ("WorldIcon", "WorldBrush"),
-                "MapBuildDataRegistry" => ("MapIconAlt", "BuildDataBrush"),
-                "LevelSequence" => ("ClapperIcon", "LevelSequenceBrush"),
-                "FoliageType_InstancedStaticMesh" or "FoliageType" => ("FoliageIcon", "FoliageBrush"),
+                "World" or "Level" => "WorldIcon",
+                "MapBuildDataRegistry" => "MapIconAlt",
+                "LevelSequence" => "ClapperIcon",
+                "FoliageType_InstancedStaticMesh" or "FoliageType" => "FoliageIcon",
 
-                "ObjectRedirector" => ("RedirectorIcon", "ConfigBrush"),
-                "CurveFloat" or "CurveVector" or "CurveLinearColor" or "CurveTable" => ("CurveIcon", "CurveBrush"),
-                "DataTable" or "StringTable" or "DataAsset" => ("DataTableIcon", "NeutralBrush"),
-                "Font" or "FontFace" => ("FontIcon", "NeutralBrush"),
-                "FileMediaSource" => ("VideoIcon", "VideoBrush"),
-                "NiagaraSystem" or "ParticleSystem" => ("ParticleIcon", "ParticleBrush"),
+                "ObjectRedirector" => "RedirectorIcon",
+                "CurveFloat" or "CurveVector" or "CurveLinearColor" or "CurveTable" => "CurveIcon",
+                "DataTable" or "StringTable" or "DataAsset" => "DataTableIcon",
+                "Font" or "FontFace" => "FontIcon",
+                "FileMediaSource" => "VideoIcon",
+                "NiagaraSystem" or "ParticleSystem" => "ParticleIcon",
 
-                _ when className.Contains("Blueprint") => ("BlueprintIcon", "BlueprintBrush"),
-                _ when className.Contains("Anim") || className.Contains("BlendSpace") => ("AnimationIconAlt", "AnimationBrush"),
+                _ when className.Contains("Blueprint") => "BlueprintIcon",
+                _ when className.Contains("Anim") || className.Contains("BlendSpace") => "AnimationIconAlt",
                 _ when className.Contains("Sound") || className.Contains("Audio")
-                       || className.Contains("Wwise") || className.Contains("Ak") => ("AudioIconAlt", "AudioBrush"),
-                _ when className.Contains("Texture") || className.Contains("RenderTarget") => ("TextureIconAlt", "TextureBrush"),
-                _ when className.Contains("Material") => ("MaterialIcon", "MaterialBrush"),
+                       || className.Contains("Wwise") || className.Contains("Ak") => "AudioIconAlt",
+                _ when className.Contains("Texture") || className.Contains("RenderTarget") => "TextureIconAlt",
+                _ when className.Contains("Material") => "MaterialIcon",
 
-                _ => ("AssetIcon", "NeutralBrush")
+                _ => "AssetIcon"
             };
         }
 
-        private static Brush GetBrushForClass(string className)
+        /// <summary>
+        /// Unreal のアセットの種類ごとの色（コンテンツブラウザーやノードの色と同じ）
+        /// </summary>
+        private static Color GetTypeColor(string className)
         {
-            var key = GetStyleForClass(className).Brush;
-            return Application.Current.TryFindResource(key) as Brush
-                   ?? Application.Current.TryFindResource("NeutralBrush") as Brush
-                   ?? Brushes.White;
+            if (string.IsNullOrEmpty(className)) return Color.FromRgb(128, 128, 128);
+
+            return className switch
+            {
+                "Material" => Color.FromRgb(64, 192, 64),
+                "MaterialInstanceConstant" or "MaterialInstanceDynamic" => Color.FromRgb(0, 128, 0),
+                "MaterialFunction" or "MaterialFunctionInstance" => Color.FromRgb(0, 175, 175),
+                "MaterialParameterCollection" => Color.FromRgb(0, 192, 128),
+                "PhysicalMaterial" => Color.FromRgb(200, 192, 120),
+
+                "StaticMesh" or "NaniteDisplacedMesh" => Color.FromRgb(0, 255, 255),
+                "SkeletalMesh" or "CustomizableObject" => Color.FromRgb(255, 0, 255),
+                "Skeleton" => Color.FromRgb(105, 181, 205),
+                "PhysicsAsset" => Color.FromRgb(255, 192, 128),
+
+                "WidgetBlueprintGeneratedClass" => Color.FromRgb(44, 89, 180),
+                "AnimBlueprintGeneratedClass" => Color.FromRgb(200, 116, 0),
+                "UserDefinedEnum" => Color.FromRgb(255, 255, 127),
+                "UserDefinedStruct" => Color.FromRgb(103, 206, 218),
+
+                "AnimMontage" => Color.FromRgb(100, 100, 255),
+                "BlendSpace" or "BlendSpace1D" => Color.FromRgb(255, 180, 130),
+
+                "SoundCue" => Color.FromRgb(0, 175, 255),
+                "SoundClass" => Color.FromRgb(255, 175, 0),
+                "SoundAttenuation" => Color.FromRgb(200, 100, 100),
+
+                "Font" or "FontFace" => Color.FromRgb(128, 128, 64),
+                "DataTable" or "StringTable" => Color.FromRgb(62, 140, 35),
+                "CurveTable" or "CurveFloat" or "CurveVector" or "CurveLinearColor" => Color.FromRgb(78, 40, 165),
+                "DataAsset" or "PrimaryDataAsset" => Color.FromRgb(201, 29, 85),
+
+                "World" or "Level" or "MapBuildDataRegistry" => Color.FromRgb(255, 156, 0),
+                "LevelSequence" => Color.FromRgb(200, 80, 80),
+                "NiagaraSystem" or "NiagaraEmitter" => Color.FromRgb(230, 90, 40),
+                "ParticleSystem" => Color.FromRgb(255, 255, 255),
+                "FoliageType_InstancedStaticMesh" or "FoliageType" => Color.FromRgb(12, 140, 12),
+                "FileMediaSource" => Color.FromRgb(90, 90, 255),
+                "ObjectRedirector" => Color.FromRgb(128, 128, 128),
+
+                _ when className.Contains("Texture") || className.Contains("RenderTarget") => Color.FromRgb(192, 64, 64),
+                _ when className.Contains("Blueprint") => Color.FromRgb(63, 126, 255),
+                _ when className.Contains("Anim") => Color.FromRgb(80, 123, 72),
+                _ when className.Contains("Sound") || className.Contains("Audio")
+                       || className.Contains("Wwise") || className.Contains("Ak") => Color.FromRgb(97, 85, 212),
+                _ when className.Contains("Material") => Color.FromRgb(64, 192, 64),
+                _ when className.Contains("Data") => Color.FromRgb(201, 29, 85),
+
+                _ => Color.FromRgb(128, 128, 128)
+            };
+        }
+
+        private static readonly ConcurrentDictionary<string, (Brush Header, Brush Outline)> NodeBrushCache = new();
+
+        // ヘッダーは種類の色を暗く、枠はそのままの色に近く（白い文字が読めるように）
+        private static (Brush Header, Brush Outline) GetNodeBrushes(string className) =>
+            NodeBrushCache.GetOrAdd(className ?? string.Empty, c =>
+            {
+                var color = GetTypeColor(c);
+                return (Freeze(new SolidColorBrush(Scale(color, 0.5))), Freeze(new SolidColorBrush(Scale(color, 0.85))));
+            });
+
+        private static Color Scale(Color color, double factor) =>
+            Color.FromRgb((byte) (color.R * factor), (byte) (color.G * factor), (byte) (color.B * factor));
+
+        private static T Freeze<T>(T freezable) where T : Freezable
+        {
+            freezable.Freeze();
+            return freezable;
         }
 
         private Geometry GetIconForClass(string className)
         {
-            var key = GetStyleForClass(className).Icon;
-            if (_iconCache.TryGetValue(key, out var g)) return g;
+            if (_iconCache.TryGetValue(GetIconKeyForClass(className), out var g)) return g;
             return _iconCache.TryGetValue("AssetIcon", out var fallback) ? fallback : null;
         }
 
@@ -1137,15 +1529,41 @@ namespace FModel.Views
         }
     }
 
-    // ツリー表示用のデータクラス
+    // グラフのノード
     public class ReferenceNode : INotifyPropertyChanged
     {
+        public const double HeaderHeight = 34;
+        public const double BodyHeight = 106;
+        public static readonly GridLength HeaderGridHeight = new GridLength(HeaderHeight);
+
+        private static readonly Brush DefaultHeaderBrush = CreateFrozen(Color.FromRgb(64, 64, 64));
+        private static readonly Brush DefaultOutlineBrush = CreateFrozen(Color.FromRgb(109, 109, 109));
+
         public string Name { get; set; }
         public string Path { get; set; }
+
+        // 右側：このアセットが参照しているもの（依存関係）
         public List<ReferenceNode> Children { get; set; } = new List<ReferenceNode>();
-        public int VisibleChildrenCount { get; set; } = 10;
+
+        // 左側：このアセットを参照しているもの（参照元）
+        public List<ReferenceNode> Referencers { get; set; } = new List<ReferenceNode>();
+
+        // 「残り N 件」を開いたかどうか
+        public bool ShowAllChildren { get; set; }
+        public bool ShowAllReferencers { get; set; }
+
         public bool IsShowMore { get; set; }
+        public bool IsReferencerSide { get; set; }
         public ReferenceNode ParentNode { get; set; }
+        public bool IsRoot { get; set; }
+
+        // 親とのつながりがソフト参照か
+        public bool IsSoft { get; set; }
+
+        public bool IsAsset => !IsShowMore;
+        public bool HasBody => !IsShowMore;
+        public int PinRow => HasBody ? 1 : 0;
+        public double PinY => HasBody ? HeaderHeight + BodyHeight / 2 : HeaderHeight / 2;
 
         private double _x;
         public double X { get => _x; set { _x = value; OnPropertyChanged(); } }
@@ -1153,30 +1571,86 @@ namespace FModel.Views
         private double _y;
         public double Y { get => _y; set { _y = value; OnPropertyChanged(); } }
 
-        private static readonly Brush DefaultAccent;
+        private double _width;
+        public double Width { get => _width; set { _width = value; OnPropertyChanged(); } }
 
-        static ReferenceNode()
-        {
-            DefaultAccent = Application.Current?.TryFindResource("NeutralBrush") as Brush ?? Brushes.White;
-        }
+        private double _height;
+        public double Height { get => _height; set { _height = value; OnPropertyChanged(); } }
 
-        // アセット種別を表す色（アイコンと左側のバーに使用）
-        private Brush _accentBrush = DefaultAccent;
-        public Brush AccentBrush { get => _accentBrush; set { _accentBrush = value; OnPropertyChanged(); } }
+        private Brush _headerBrush = DefaultHeaderBrush;
+        public Brush HeaderBrush { get => _headerBrush; set { _headerBrush = value; OnPropertyChanged(); } }
+
+        private Brush _outlineBrush = DefaultOutlineBrush;
+        public Brush OutlineBrush { get => _outlineBrush; set { _outlineBrush = value; OnPropertyChanged(); } }
 
         // アセットのクラス名（アセットエクスプローラーの Type 表示と同じ）
         private string _typeName;
-        public string TypeName { get => _typeName; set { _typeName = value; OnPropertyChanged(); } }
+        public string TypeName
+        {
+            get => _typeName;
+            set
+            {
+                _typeName = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(DisplayType));
+                OnPropertyChanged(nameof(HasDisplayType));
+            }
+        }
+
+        // ヘッダーの 2 行目。Unreal と同じく "WidgetBlueprintGeneratedClass" を "Widget Blueprint Generated Class" と出す
+        public string DisplayType => SplitWords(_typeName);
+        public bool HasDisplayType => !string.IsNullOrEmpty(_typeName);
 
         private Geometry _iconData;
         public Geometry IconData { get => _iconData; set { _iconData = value; OnPropertyChanged(); } }
 
         private ImageSource _previewImage;
         public ImageSource PreviewImage { get => _previewImage; set { _previewImage = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasPreview)); } }
-
         public bool HasPreview => _previewImage != null;
+
         private bool _isHighlighted;
         public bool IsHighlighted { get => _isHighlighted; set { _isHighlighted = value; OnPropertyChanged(); } }
+
+        private bool _isSelected;
+        public bool IsSelected { get => _isSelected; set { _isSelected = value; OnPropertyChanged(); } }
+
+        private bool _hasInput;
+        public bool HasInput { get => _hasInput; set { _hasInput = value; OnPropertyChanged(); } }
+
+        private bool _hasOutput;
+        public bool HasOutput { get => _hasOutput; set { _hasOutput = value; OnPropertyChanged(); } }
+
+        private static string SplitWords(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+
+            var builder = new StringBuilder(name.Length + 8);
+            for (var i = 0; i < name.Length; i++)
+            {
+                var c = name[i];
+                if (i > 0 && c != '_')
+                {
+                    var previous = name[i - 1];
+                    var nextIsLower = i + 1 < name.Length && char.IsLower(name[i + 1]);
+                    if ((char.IsUpper(c) && (char.IsLower(previous) || (char.IsUpper(previous) && nextIsLower))) ||
+                        (char.IsDigit(c) && char.IsLower(previous)))
+                    {
+                        builder.Append(' ');
+                    }
+                }
+
+                builder.Append(c == '_' ? ' ' : c);
+            }
+
+            return builder.ToString();
+        }
+
+        private static Brush CreateFrozen(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
 
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged([CallerMemberName] string propertyName = null)
@@ -1199,14 +1673,17 @@ namespace FModel.Views
         public ReferenceNode Source { get; set; }
         public ReferenceNode Target { get; set; }
 
+        // ハード参照・ソフト参照で色を変える
+        public Brush Brush { get; set; }
+
+        // Unreal と同じく、ピンから水平に出て水平に入る曲線
         public Geometry CurveData
         {
             get
             {
                 var p1 = new Point(X1, Y1);
                 var p2 = new Point(X2, Y2);
-                var dist = Math.Abs(X2 - X1) / 2;
-                if (dist < 20) dist = 20;
+                var dist = Math.Max(40, Math.Abs(X2 - X1) / 2);
 
                 var cp1 = new Point(X1 + dist, Y1);
                 var cp2 = new Point(X2 - dist, Y2);
