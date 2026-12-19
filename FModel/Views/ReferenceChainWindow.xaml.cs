@@ -79,6 +79,8 @@ namespace FModel.Views
         private string _rootPath;
         private string _searchStatus;
         private bool _hasLoaded;
+        private bool _isIndexing;
+        private string _summary;
         private double _canvasWidth;
         private double _canvasHeight;
         private int _zoomIndex = ZoomOneToOne;
@@ -115,8 +117,17 @@ namespace FModel.Views
         public bool IsLoading
         {
             get => _isLoading;
-            set { _isLoading = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsEmpty)); }
+            set { _isLoading = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(IsBusy)); }
         }
+
+        // pak の参照元の索引を待っているあいだ（グラフは触れる）
+        public bool IsIndexing
+        {
+            get => _isIndexing;
+            set { _isIndexing = value; OnPropertyChanged(); OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(IsBusy)); }
+        }
+
+        public bool IsBusy => _isLoading || _isIndexing;
 
         public ObservableCollection<ReferenceNode> FlatNodes
         {
@@ -128,7 +139,7 @@ namespace FModel.Views
         public int NodeCount => _flatNodes?.Count(n => !n.IsShowMore) ?? 0;
 
         // 読み込み済みで、どのアセットにも参照元・依存関係が無いときだけメッセージを出す
-        public bool IsEmpty => _hasLoaded && !_isLoading && _rootNodes != null &&
+        public bool IsEmpty => _hasLoaded && !_isLoading && !_isIndexing && _rootNodes != null &&
                                _rootNodes.All(r => r.Children.Count == 0 && r.Referencers.Count == 0);
 
         // ツールバーのパス欄
@@ -807,14 +818,27 @@ namespace FModel.Views
             await task;
         }
 
+        // 1 回目は pak の索引を待たずに描く。索引がまだなら、できしだい pak の参照元を足して描き直す
         private async Task LoadReferencesCoreAsync(CancellationTokenSource cts)
+        {
+            var pendingIndex = await LoadOnceAsync(cts, false);
+            if (pendingIndex == null || cts.IsCancellationRequested) return;
+            if (!await WaitForIndexAsync(pendingIndex, cts)) return;
+            await LoadOnceAsync(cts, true);
+        }
+
+        /// <returns>pak の索引を作っている途中なら、その処理。参照元はまだ IoStore のぶんだけ</returns>
+        private async Task<Task> LoadOnceAsync(CancellationTokenSource cts, bool keepView)
         {
             var token = cts.Token;
             IsLoading = true;
             ClearSearchHighlights();
             SelectNode(null);
-            FlatNodes = null;
-            Connections = null;
+            if (!keepView)
+            {
+                FlatNodes = null;
+                Connections = null;
+            }
 
             var referencerDepth = ReferencerDepth;
             var dependencyDepth = DependencyDepth;
@@ -836,16 +860,19 @@ namespace FModel.Views
                 ProgressText = p.Text;
             });
 
+            var provider = ApplicationService.ApplicationView.CUE4Parse.Provider;
+            var graph = PackageReferenceGraph.Get(provider);
+            var includeLegacy = graph.IsLegacyIndexReady;
+            var needsIndex = referencerDepth > 0 && showHard && !includeLegacy;
+
             using var job = BackgroundJobs.Start(Localize("UI_ReferenceViewer", "Reference Viewer"), cts, () => ProgressText);
-            string summary = null;
+            Task pendingIndex = null;
             try
             {
                 // UIスレッドをブロックしないようにバックグラウンドで実行
                 var result = await Task.Run(() =>
                 {
-                    var provider = ApplicationService.ApplicationView.CUE4Parse.Provider;
-                    var graph = PackageReferenceGraph.Get(provider);
-                    var builder = new ReferenceTreeBuilder(this, provider, graph, filter, showHard, showSoft, progress, token);
+                    var builder = new ReferenceTreeBuilder(this, provider, graph, filter, showHard, showSoft, includeLegacy, progress, token);
 
                     var nodes = new List<ReferenceNode>();
                     foreach (var root in roots)
@@ -858,25 +885,46 @@ namespace FModel.Views
                 }, token);
 
                 token.ThrowIfCancellationRequested();
+
+                // 描き直しのときは、対象のアセットが画面の同じ位置に残るようにする
+                Point? anchor = null;
+                if (keepView && _rootNodes?.FirstOrDefault() is { } previousRoot)
+                    anchor = new Point(previousRoot.X * ZoomScale - MainScrollViewer.HorizontalOffset, previousRoot.Y * ZoomScale - MainScrollViewer.VerticalOffset);
+
                 _rootNodes = result.Nodes;
                 LayoutNodes();
 
-                summary = string.Format(Localize("UI_RefChain_SummaryReferencers", "{0} referencers"), result.ReferencerCount) + " / " +
-                          string.Format(Localize("UI_RefChain_SummaryDependencies", "{0} dependencies"), result.DependencyCount);
+                _summary = string.Format(Localize("UI_RefChain_SummaryReferencers", "{0} referencers"), result.ReferencerCount) + " / " +
+                           string.Format(Localize("UI_RefChain_SummaryDependencies", "{0} dependencies"), result.DependencyCount);
                 if (result.Truncated)
-                    summary += " — " + string.Format(Localize("UI_RefChain_Truncated", "stopped at {0} assets per root"), ReferenceTreeBuilder.MaxNodesPerRoot);
+                    _summary += " — " + string.Format(Localize("UI_RefChain_Truncated", "stopped at {0} assets per root"), ReferenceTreeBuilder.MaxNodesPerRoot);
 
-                // 読み込み直後はグラフ全体が見えるようにする（Unreal と同じ）
-                await Dispatcher.InvokeAsync(FitToView, DispatcherPriority.Loaded);
+                if (anchor is { } screen && _rootNodes.FirstOrDefault() is { } root)
+                {
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        MainScrollViewer.UpdateLayout();
+                        MainScrollViewer.ScrollToHorizontalOffset(root.X * ZoomScale - screen.X);
+                        MainScrollViewer.ScrollToVerticalOffset(root.Y * ZoomScale - screen.Y);
+                    }, DispatcherPriority.Loaded);
+                }
+                else
+                {
+                    // 読み込み直後はグラフ全体が見えるようにする（Unreal と同じ）
+                    await Dispatcher.InvokeAsync(FitToView, DispatcherPriority.Loaded);
+                }
+
+                if (needsIndex) pendingIndex = graph.EnsureLegacyIndexAsync();
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 // 閉じた／やり直した
                 if (_loadCts == cts && !_isClosed)
-                    summary = Localize("UI_RefChain_Canceled", "Canceled");
+                    _summary = Localize("UI_RefChain_Canceled", "Canceled");
             }
             catch (Exception ex)
             {
+                _summary = null;
                 Log.Error(ex, "Failed to resolve the references of {Root}", RootPath);
                 if (!_isClosed)
                     AdonisUI.Controls.MessageBox.Show(this, $"An error occurred while resolving references:\n{ex.Message}", "Error", AdonisUI.Controls.MessageBoxButton.OK, AdonisUI.Controls.MessageBoxImage.Error);
@@ -887,8 +935,51 @@ namespace FModel.Views
                 {
                     _hasLoaded = true;
                     IsLoading = false;
-                    SearchStatus = summary;
+                    SearchStatus = _summary;
                 }
+            }
+
+            return pendingIndex;
+        }
+
+        // pak の索引ができるのを待つあいだ、グラフは触れるままにして、ステータスバーに進み具合を出す
+        private async Task<bool> WaitForIndexAsync(Task index, CancellationTokenSource cts)
+        {
+            var graph = PackageReferenceGraph.Get(ApplicationService.ApplicationView.CUE4Parse.Provider);
+            void Update()
+            {
+                if (_loadCts != cts) return;
+                var (done, total) = graph.LegacyIndexProgress;
+                ProgressMax = Math.Max(1, total);
+                ProgressValue = done;
+                SearchStatus = total > 0
+                    ? string.Format(Localize("UI_RefChain_IndexingInBackground", "{0} — indexing pak referencers ({1:N0} / {2:N0}), they are added when done"), _summary, done, total)
+                    : string.Format(Localize("UI_RefChain_LoadingIndex", "{0} — loading the pak referencer index..."), _summary);
+            }
+
+            IsIndexing = true;
+            Update();
+            var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(300), DispatcherPriority.Background, (_, _) => Update(), Dispatcher);
+            try
+            {
+                await index.WaitAsync(cts.Token);
+                return !cts.IsCancellationRequested;
+            }
+            catch (OperationCanceledException) when (cts.IsCancellationRequested)
+            {
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Failed to index the pak packages for the reference viewer");
+                if (_loadCts == cts)
+                    SearchStatus = _summary + " — " + Localize("UI_RefChain_IndexFailed", "pak referencers couldn't be indexed");
+                return false;
+            }
+            finally
+            {
+                timer.Stop();
+                if (_loadCts == cts) IsIndexing = false;
             }
         }
 
@@ -1120,6 +1211,7 @@ namespace FModel.Views
             private readonly string _filter;
             private readonly bool _showHard;
             private readonly bool _showSoft;
+            private readonly bool _includeLegacy;
             private readonly IProgress<(int Depth, string Text)> _progress;
             private readonly CancellationToken _token;
             private readonly ParallelOptions _parallel;
@@ -1141,7 +1233,7 @@ namespace FModel.Views
             }
 
             public ReferenceTreeBuilder(ReferenceChainWindow owner, AbstractVfsFileProvider provider, PackageReferenceGraph graph,
-                string filter, bool showHard, bool showSoft, IProgress<(int Depth, string Text)> progress, CancellationToken token)
+                string filter, bool showHard, bool showSoft, bool includeLegacy, IProgress<(int Depth, string Text)> progress, CancellationToken token)
             {
                 _owner = owner;
                 _provider = provider;
@@ -1149,6 +1241,7 @@ namespace FModel.Views
                 _filter = filter;
                 _showHard = showHard;
                 _showSoft = showSoft;
+                _includeLegacy = includeLegacy;
                 _progress = progress;
                 _token = token;
                 _parallel = new ParallelOptions { CancellationToken = token };
@@ -1246,7 +1339,7 @@ namespace FModel.Views
                 {
                     _progress.Report((progressOffset + depth - 1, string.Format(format, depth, maxDepth, count)));
 
-                    var referencers = _graph.FindReferencers(level.Select(i => i.Key).ToList(), indexing, _token);
+                    var referencers = _graph.FindReferencers(level.Select(i => i.Key).ToList(), indexing, _token, _includeLegacy);
                     var next = new List<Item>();
                     foreach (var referencer in referencers)
                     {

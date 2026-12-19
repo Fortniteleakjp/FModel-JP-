@@ -394,6 +394,10 @@
     <system:String x:Key="UI_RefChain_NotFound">「{0}」は見つかりませんでした</system:String>
     <system:String x:Key="UI_RefChain_Back">戻る</system:String>
     <system:String x:Key="UI_RefChain_Forward">進む</system:String>
+    <system:String x:Key="UI_RefChain_IndexJob">参照元の索引（pak）</system:String>
+    <system:String x:Key="UI_RefChain_IndexingInBackground">{0} — pak の参照元を索引中（{1:N0} / {2:N0}）。終わりしだい追加します。初回だけで、ウィンドウを閉じても続きます</system:String>
+    <system:String x:Key="UI_RefChain_LoadingIndex">{0} — pak の参照元の索引を読み込み中...</system:String>
+    <system:String x:Key="UI_RefChain_IndexFailed">pak の参照元を索引できませんでした</system:String>
     <system:String x:Key="UI_Referencers">参照元 (Referencers)</system:String>
     <system:String x:Key="UI_References">参照</system:String>
     <system:String x:Key="UI_Refresh">更新</system:String>

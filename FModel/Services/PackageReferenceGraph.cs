@@ -54,7 +54,10 @@ public sealed class PackageReferenceGraph
     private readonly int _fileCount;
     private readonly object _legacyLock = new();
     private IoStoreReader[] _readers;
-    private LegacyIndex _legacy;
+    private volatile LegacyIndex _legacy;
+    private Task _legacyTask;
+    private int _legacyDone;
+    private int _legacyTotal;
 
     private PackageReferenceGraph(AbstractVfsFileProvider provider)
     {
@@ -207,7 +210,12 @@ public sealed class PackageReferenceGraph
     /// packages importing any of <paramref name="frontier"/>, one pass over every container header
     /// a package importing several of them is returned once, attached to the first one
     /// </summary>
-    public List<PackageReferencer> FindReferencers(IReadOnlyList<PackageKey> frontier, IProgress<string> progress, CancellationToken cancellationToken)
+    /// <param name="includeLegacy">
+    /// false to only look at the container headers: the pak index can take minutes to build the first time,
+    /// a caller that can't wait asks <see cref="EnsureLegacyIndexAsync"/> and searches again once it's done
+    /// </param>
+    public List<PackageReferencer> FindReferencers(IReadOnlyList<PackageKey> frontier, IProgress<string> progress, CancellationToken cancellationToken,
+        bool includeLegacy = true)
     {
         var ids = new Dictionary<FPackageId, int>();
         var paths = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -253,9 +261,9 @@ public sealed class PackageReferenceGraph
             }
         }
 
-        if (paths.Count > 0)
+        if (paths.Count > 0 && includeLegacy)
         {
-            var legacy = GetLegacyIndex(progress, cancellationToken);
+            var legacy = WaitForLegacyIndex(progress, cancellationToken);
             foreach (var (path, parent) in paths)
             {
                 if (!legacy.Referencers.TryGetValue(path, out var referencers)) continue;
@@ -277,17 +285,65 @@ public sealed class PackageReferenceGraph
         public required Dictionary<string, List<int>> Referencers { get; init; }
     }
 
+    /// <summary>whether the pak index is built, referencer searches then answer at once</summary>
+    public bool IsLegacyIndexReady => _legacy != null;
+
+    /// <summary>packages read so far and to read while the pak index is built</summary>
+    public (int Done, int Total) LegacyIndexProgress => (Volatile.Read(ref _legacyDone), Volatile.Read(ref _legacyTotal));
+
+    /// <summary>
+    /// builds the pak index once, in the background
+    /// it doesn't belong to whoever asked first: closing the reference viewer or searching again doesn't throw the work away,
+    /// it is canceled from the background tasks list
+    /// </summary>
+    public Task EnsureLegacyIndexAsync()
+    {
+        lock (_legacyLock)
+        {
+            if (_legacy != null) return Task.CompletedTask;
+            if (_legacyTask is { IsFaulted: false, IsCanceled: false }) return _legacyTask;
+
+            var cts = new CancellationTokenSource();
+            var title = System.Windows.Application.Current?.TryFindResource("UI_RefChain_IndexJob") as string ?? "Referencer index";
+            Volatile.Write(ref _legacyDone, 0);
+            Volatile.Write(ref _legacyTotal, 0);
+            _legacyTask = Task.Run(() =>
+            {
+                using var job = BackgroundJobs.Start(title, cts, () =>
+                {
+                    var (done, total) = LegacyIndexProgress;
+                    return total > 0 ? $"{done:N0} / {total:N0}" : null;
+                });
+                BuildLegacyIndex(cts.Token);
+            });
+            return _legacyTask;
+        }
+    }
+
+    private LegacyIndex WaitForLegacyIndex(IProgress<string> progress, CancellationToken cancellationToken)
+    {
+        var task = EnsureLegacyIndexAsync();
+        var format = System.Windows.Application.Current?.TryFindResource("UI_RefChain_IndexingPackages") as string ?? "Indexing pak packages ({0}/{1})";
+        while (!task.IsCompleted)
+        {
+            // WaitAny doesn't throw for a failed build, GetResult below gives its own exception
+            Task.WaitAny([task], 500, cancellationToken);
+            var (done, total) = LegacyIndexProgress;
+            if (total > 0) progress?.Report(string.Format(format, done, total));
+        }
+
+        task.GetAwaiter().GetResult(); // the failure of the build, if any
+        return _legacy;
+    }
+
     /// <summary>
     /// pak and loose packages have no container header, their import maps are read once per provider
     /// reading them all takes from seconds to minutes (Fortnite's UEFN pak has 200,000 packages),
     /// so the imports are kept in the cache folder and read back while the same files are mounted
     /// </summary>
-    private LegacyIndex GetLegacyIndex(IProgress<string> progress, CancellationToken cancellationToken)
+    private void BuildLegacyIndex(CancellationToken cancellationToken)
     {
-        lock (_legacyLock)
         {
-            if (_legacy != null) return _legacy;
-
             var files = new Dictionary<string, GameFile>(StringComparer.OrdinalIgnoreCase);
             foreach (var file in _provider.Files.Values)
             {
@@ -305,13 +361,11 @@ public sealed class PackageReferenceGraph
                 imports = new string[list.Length][];
                 if (list.Length > 0)
                 {
-                    var format = System.Windows.Application.Current?.TryFindResource("UI_RefChain_IndexingPackages") as string ?? "Indexing pak packages ({0}/{1})";
-                    var done = 0;
+                    Volatile.Write(ref _legacyTotal, list.Length);
                     Parallel.For(0, list.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
                     {
                         imports[i] = ReadImports(list[i]);
-                        var count = Interlocked.Increment(ref done);
-                        if (count % 500 == 0) progress?.Report(string.Format(format, count, list.Length));
+                        Interlocked.Increment(ref _legacyDone);
                     });
                     WriteIndexCache(cachePath, imports);
                 }
@@ -348,7 +402,7 @@ public sealed class PackageReferenceGraph
                 }
             }
 
-            return _legacy = new LegacyIndex { Packages = packages, Referencers = referencers };
+            _legacy = new LegacyIndex { Packages = packages, Referencers = referencers };
         }
     }
 

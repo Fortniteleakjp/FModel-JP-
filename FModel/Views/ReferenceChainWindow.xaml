@@ -444,7 +444,7 @@
 
                 <ProgressBar Grid.Column="0" Width="120" Height="6" VerticalAlignment="Center" Margin="0 0 10 0"
                              Minimum="0" Maximum="{Binding ProgressMax}" Value="{Binding ProgressValue}"
-                             Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibilityConverter}}" />
+                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                 <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11" TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}">

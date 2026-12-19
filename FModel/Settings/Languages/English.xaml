@@ -394,6 +394,10 @@
     <system:String x:Key="UI_RefChain_NotFound">'{0}' was not found</system:String>
     <system:String x:Key="UI_RefChain_Back">Back</system:String>
     <system:String x:Key="UI_RefChain_Forward">Forward</system:String>
+    <system:String x:Key="UI_RefChain_IndexJob">Referencer index (pak)</system:String>
+    <system:String x:Key="UI_RefChain_IndexingInBackground">{0} — indexing pak referencers ({1:N0} / {2:N0}), they are added when done. Only the first time, it goes on if the window is closed</system:String>
+    <system:String x:Key="UI_RefChain_LoadingIndex">{0} — loading the pak referencer index...</system:String>
+    <system:String x:Key="UI_RefChain_IndexFailed">pak referencers couldn't be indexed</system:String>
     <system:String x:Key="UI_Referencers">Referencers</system:String>
     <system:String x:Key="UI_References">References</system:String>
     <system:String x:Key="UI_Refresh">Refresh</system:String>
