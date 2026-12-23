@@ -100,6 +100,14 @@ public class FljpChangeListPage
     [J("totalPages")] public int TotalPages { get; set; }
     [J("currentPage")] public int CurrentPage { get; set; }
     [J("changes")] public List<FljpChangedFile> Changes { get; set; } = [];
+    /// <summary>contentOnly を付けたときの、中身の比較の進み具合</summary>
+    [J("contentCheck")] public FljpContentCheck ContentCheck { get; set; }
+}
+
+public class FljpContentCheck
+{
+    /// <summary>まだ比べていないので、一覧に入っていないファイルの数</summary>
+    [J("pending")] public int Pending { get; set; }
 }
 
 public class FljpChangeListSummary
@@ -130,6 +138,8 @@ public class FljpChangeListResult
 {
     public FljpChangeListSummary Summary { get; init; }
     public List<FljpChangedFile> Changes { get; init; } = [];
+    /// <summary>API がまだ中身を比べていないので、一覧に入っていないファイルの数</summary>
+    public int Pending { get; init; }
     public string Error { get; init; }
 
     public bool IsSuccess => Summary != null;

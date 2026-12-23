@@ -37,6 +37,7 @@
     <system:String x:Key="UI_ChangedFiles_LoadingDetail">変更内容を取得しています...</system:String>
     <system:String x:Key="UI_ChangedFiles_Failed">取得できませんでした: {0}</system:String>
     <system:String x:Key="UI_ChangedFiles_Truncated">件数が多いため、一覧には先頭の {0} 件だけを表示しています</system:String>
+    <system:String x:Key="UI_ChangedFiles_Pending">{0} 件は比較中のため、まだ一覧に入っていません</system:String>
     <system:String x:Key="UI_ChangedFiles_DetailTruncated">変更が多いため、一部だけを表示しています</system:String>
     <system:String x:Key="UI_ChangedFiles_AddedMessage">このビルドで追加されたファイルです（{0} 行）</system:String>
     <system:String x:Key="UI_ChangedFiles_RemovedMessage">前のビルドにだけあるファイルです（{0} 行）</system:String>

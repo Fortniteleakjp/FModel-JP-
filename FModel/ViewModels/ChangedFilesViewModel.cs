@@ -305,13 +305,17 @@ public class ChangedFilesViewModel : ViewModel
             Summary = summary.Truncated
                 ? Text("UI_ChangedFiles_Truncated", $"{Items.Count:N0}")
                 : $"{summary.From}  →  {summary.To}";
+            if (result.Pending > 0)
+                Summary += $"  ({Text("UI_ChangedFiles_Pending", $"{result.Pending:N0}")})";
 
+            // summary の件数は contentOnly で除いたファイルも含むので、一覧から数える
+            var counts = result.Changes.CountBy(x => x.Kind).ToDictionary();
             KindFilters =
             [
-                new ChangedFileKindFilter(null, Text("UI_All"), summary.Added + summary.Modified + summary.Removed),
-                new ChangedFileKindFilter("added", KindText("added"), summary.Added),
-                new ChangedFileKindFilter("modified", KindText("modified"), summary.Modified),
-                new ChangedFileKindFilter("removed", KindText("removed"), summary.Removed)
+                new ChangedFileKindFilter(null, Text("UI_All"), result.Changes.Count),
+                new ChangedFileKindFilter("added", KindText("added"), counts.GetValueOrDefault("added")),
+                new ChangedFileKindFilter("modified", KindText("modified"), counts.GetValueOrDefault("modified")),
+                new ChangedFileKindFilter("removed", KindText("removed"), counts.GetValueOrDefault("removed"))
             ];
             SelectedKindFilter = KindFilters[0];
             FLogger.Append(ELog.Information, () =>

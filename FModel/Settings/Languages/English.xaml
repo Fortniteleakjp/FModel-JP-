@@ -37,6 +37,7 @@
     <system:String x:Key="UI_ChangedFiles_LoadingDetail">Getting the changes...</system:String>
     <system:String x:Key="UI_ChangedFiles_Failed">Could not get the changes: {0}</system:String>
     <system:String x:Key="UI_ChangedFiles_Truncated">Too many changes, only the first {0} files are listed</system:String>
+    <system:String x:Key="UI_ChangedFiles_Pending">{0} files are still being compared and not listed yet</system:String>
     <system:String x:Key="UI_ChangedFiles_DetailTruncated">Too many changes, only some of them are shown</system:String>
     <system:String x:Key="UI_ChangedFiles_AddedMessage">Added in this build ({0} lines)</system:String>
     <system:String x:Key="UI_ChangedFiles_RemovedMessage">Only exists in the previous build ({0} lines)</system:String>

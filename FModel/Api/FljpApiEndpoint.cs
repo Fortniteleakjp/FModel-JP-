@@ -131,7 +131,8 @@ public class FljpApiEndpoint : AbstractApiProvider
     }
 
     /// <summary>
-    /// ビルド間で追加・削除・変更されたファイルを、全ページ読んでまとめて返す。
+    /// ビルド間で追加・削除・変更されたファイルを、全ページ読んでまとめて返す。変更は、中身が本当に変わったものだけ (contentOnly)。
+    /// API が中身を比べられないとき (409) や準備中 (503) は、contentOnly を付けずに大きさの変わったファイルを取る。
     /// </summary>
     /// <param name="from">比較元のビルド</param>
     /// <param name="to">比較先のビルド。null なら API 側の現在のビルド</param>
@@ -140,6 +141,8 @@ public class FljpApiEndpoint : AbstractApiProvider
     {
         FljpChangeListSummary summary = null;
         var changes = new List<FljpChangedFile>();
+        var contentOnly = true;
+        var pending = 0;
 
         for (int page = 1, totalPages = 1; page <= totalPages; page++)
         {
@@ -150,11 +153,23 @@ public class FljpApiEndpoint : AbstractApiProvider
             };
             request.AddQueryParameter("from", from);
             if (!string.IsNullOrEmpty(to)) request.AddQueryParameter("to", to);
+            if (contentOnly) request.AddQueryParameter("contentOnly", "true");
             request.AddQueryParameter("page", page.ToString());
             request.AddQueryParameter("pageSize", "10000"); // API の上限。大きな更新は 20 万件あるので往復を減らす
 
             var response = await _client.ExecuteAsync(request, token).ConfigureAwait(false);
             Log.Information("[{Method}] [{Status}({StatusCode})] '{Resource}'", request.Method, response.StatusDescription, (int) response.StatusCode, response.ResponseUri?.OriginalString);
+
+            if (contentOnly && (int) response.StatusCode is (409 or 503))
+            {
+                // 最初のページから取り直す
+                contentOnly = false;
+                summary = null;
+                changes.Clear();
+                page = 0;
+                totalPages = 1;
+                continue;
+            }
 
             if (!response.IsSuccessful || string.IsNullOrEmpty(response.Content))
                 return new FljpChangeListResult { Error = DescribeFailure(response) };
@@ -173,12 +188,13 @@ public class FljpApiEndpoint : AbstractApiProvider
                 return new FljpChangeListResult { Error = "Unexpected response from FLJP API" };
 
             summary ??= result.Summary;
+            pending = result.ContentCheck?.Pending ?? 0;
             changes.AddRange(result.Changes ?? []);
             totalPages = result.TotalPages;
             progress?.Report($"{page}/{totalPages}");
         }
 
-        return new FljpChangeListResult { Summary = summary, Changes = changes };
+        return new FljpChangeListResult { Summary = summary, Changes = changes, Pending = pending };
     }
 
     /// <summary>
