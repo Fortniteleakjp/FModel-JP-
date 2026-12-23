@@ -60,6 +60,10 @@ def build_embeds(version, download_url, notes):
         title = heading.group(1).strip()
         notes = notes[heading.end():]
 
+    # 本文の画像は Embed では記法がそのまま文字で出るので、最初の 1 枚を先頭の Embed の画像にして本文から外す
+    image = re.search(r"!\[[^\]]*\]\((\S+?)\)", notes)
+    notes = re.sub(r"^!\[[^\]]*\]\(\S+?\)\n*", "", notes, flags=re.MULTILINE)
+
     # 「## 見出し」ごとに 1 つの Embed にする。最初の見出しより前は、先頭の Embed の本文にする
     intro, *sections = re.split(r"^##\s+", notes, flags=re.MULTILINE)
     first, *rest = split_text(intro.strip() or "新しいバージョンを公開しました。", MAX_DESCRIPTION)
@@ -73,6 +77,8 @@ def build_embeds(version, download_url, notes):
             "value": f"[ZIP]({download_url})\n[FModel.exe]({REPO_URL}/releases/download/{version}/FModel.exe)\n[GitHub で見る]({release_url})",
         }],
     }]
+    if image:
+        embeds[0]["image"] = {"url": image.group(1)}
     embeds += [{"title": "（続き）", "description": chunk, "color": COLOR} for chunk in rest]
     for section in sections:
         name, _, body = section.partition("\n")
@@ -110,7 +116,7 @@ def build_messages(version, embeds):
 
 
 def comparable(embeds):
-    return [(e.get("title"), e.get("url"), e.get("description"),
+    return [(e.get("title"), e.get("url"), e.get("description"), e.get("image", {}).get("url"),
              [(f["name"], f["value"]) for f in e.get("fields", [])]) for e in embeds]
 
 

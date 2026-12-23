@@ -109,6 +109,10 @@
                             </Hyperlink>
                         </TextBlock>
 
+                        <Image Source="{Binding ImageSource}" MaxHeight="420" Margin="0 10 0 0" HorizontalAlignment="Left"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               Visibility="{Binding HasImage, Converter={StaticResource BoolToVisibilityConverter}}" />
+
                         <Separator Margin="0 10" />
 
                         <!-- 同梱分: 種別付きの変更一覧 -->

@@ -171,6 +171,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Resource Include="Resources\2026-last-update.jpg" />
     <Resource Include="Resources\android.png" />
     <Resource Include="Resources\apple.png" />
     <Resource Include="Resources\battlebreakers.png" />

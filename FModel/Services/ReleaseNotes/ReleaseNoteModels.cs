@@ -47,6 +47,8 @@ public class ReleaseNote
     [J("tag")] public string Tag { get; set; }
     [J("date")] public DateTime? Date { get; set; }
     [J("title")] public LocalizedText Title { get; set; }
+    /// <summary>Resources にある画像のファイル名。無ければ画像は出さない。</summary>
+    [J("image")] public string Image { get; set; }
     [J("changes")] public ReleaseNoteChange[] Changes { get; set; } = [];
 
     [JsonIgnore] public EReleaseNoteSource Source { get; set; } = EReleaseNoteSource.Bundled;
@@ -59,6 +61,8 @@ public class ReleaseNote
     [JsonIgnore] public string DisplayVersion => !string.IsNullOrEmpty(Tag) ? Tag : Version;
     [JsonIgnore] public string DisplayTitle => Title?.Value is { Length: > 0 } t ? t : DisplayVersion;
     [JsonIgnore] public string DisplayDate => Date?.ToString("yyyy/MM/dd") ?? string.Empty;
+    [JsonIgnore] public bool HasImage => !string.IsNullOrEmpty(Image);
+    [JsonIgnore] public string ImageSource => HasImage ? $"pack://application:,,,/FModel;component/Resources/{Image}" : null;
     [JsonIgnore] public bool HasChanges => Changes is { Length: > 0 };
     [JsonIgnore] public bool HasBody => !string.IsNullOrWhiteSpace(Body);
     [JsonIgnore] public bool IsFromGitHub => Source == EReleaseNoteSource.GitHub;
