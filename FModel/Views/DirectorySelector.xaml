@@ -72,9 +72,9 @@
 
                     <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource UI_Directory}" VerticalAlignment="Center" />
                     <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding SelectedDirectory.GameDirectory, Mode=TwoWay}" />
-                    <Button Grid.Row="2" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseDirectories" />
+                    <Button Grid.Row="2" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseDirectories" ToolTip="{DynamicResource UI_BrowseGamePath}" />
                     <Button Grid.Row="2" Grid.Column="4" Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}" Padding="0"
-                            Click="OnDeleteDirectory" Width="{Binding ActualWidth, ElementName=OkGuysButWhoFuckingAsked}" ToolTip="{DynamicResource UI_DeleteGame}"
+                            Click="OnDeleteDirectory" Width="{Binding ActualWidth, ElementName=BrowseManualDirectoryButton}" ToolTip="{DynamicResource UI_DeleteGame}"
                             Visibility="{Binding SelectedDirectory.IsManual, Converter={StaticResource BoolToVisibilityConverter}}">
                         <Viewbox Width="16" Height="16" HorizontalAlignment="Center">
                             <Canvas Width="24" Height="24">
@@ -111,9 +111,9 @@
 
                         <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource UI_Directory}" VerticalAlignment="Center" />
                         <TextBox x:Name="HelloGameMyNameIsDirectory" Grid.Row="2" Grid.Column="2" />
-                        <Button x:Name="OkGuysButWhoFuckingAsked" Grid.Row="2" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseManualDirectories" />
+                        <Button x:Name="BrowseManualDirectoryButton" Grid.Row="2" Grid.Column="4" Content="..." HorizontalAlignment="Right" Click="OnBrowseDirectories" ToolTip="{DynamicResource UI_BrowseGamePath}" />
                         <Button Grid.Row="2" Grid.Column="6" Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}" Padding="0"
-                                Click="OnAddDirectory" ToolTip="{DynamicResource UI_AddGame}" Width="{Binding ActualWidth, ElementName=OkGuysButWhoFuckingAsked}">
+                                Click="OnAddDirectory" ToolTip="{DynamicResource UI_AddGame}" Width="{Binding ActualWidth, ElementName=BrowseManualDirectoryButton}">
                             <Viewbox Width="16" Height="16" HorizontalAlignment="Center">
                                 <Canvas Width="24" Height="24">
                                     <Path Fill="{DynamicResource {x:Static adonisUi:Brushes.ForegroundBrush}}" Data="{StaticResource AddIcon}" />

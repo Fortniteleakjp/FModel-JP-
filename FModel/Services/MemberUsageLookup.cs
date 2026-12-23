@@ -189,7 +189,7 @@ public static class MemberUsageLookup
     /// <summary>where the index is saved, one file per build</summary>
     public static string CacheDirectory
     {
-        get => _cacheDirectory ??= System.IO.Path.Combine(CacheManager.DataDirectory, "member-usage");
+        get => _cacheDirectory ??= System.IO.Path.Combine(CacheService.DataDirectory, "member-usage");
         set => _cacheDirectory = value;
     }
 

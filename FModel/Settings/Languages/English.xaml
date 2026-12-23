@@ -166,6 +166,15 @@
     <system:String x:Key="UI_DownloadLatestBuild">Download Latest Build</system:String>
     <system:String x:Key="UI_DragAmpDropFolderToQuickly">Drag &amp; drop folder to quickly configure new game</system:String>
     <system:String x:Key="UI_DropUsmapToImport">Drop .usmap to import</system:String>
+    <system:String x:Key="UI_DropFolder">Drop folder to add a game</system:String>
+    <system:String x:Key="UI_DropFolderDescription">The folder will be added to the directory selector</system:String>
+    <system:String x:Key="UI_DropPackage">Drop APK or XAPK to add a game</system:String>
+    <system:String x:Key="UI_DropPackageDescription">The Android package will be added to the directory selector</system:String>
+    <system:String x:Key="UI_DropMapping">Drop mapping to import</system:String>
+    <system:String x:Key="UI_DropMappingDescription">The mapping will be applied immediately</system:String>
+    <system:String x:Key="UI_BrowseGamePath">Browse for a game folder, APK or XAPK</system:String>
+    <system:String x:Key="UI_SelectGamePath">Select a game folder or open an Android package</system:String>
+    <system:String x:Key="UI_SelectFolder">Select folder</system:String>
     <system:String x:Key="UI_ETA">ETA</system:String>
     <system:String x:Key="UI_EmulateLuajSPermissiveParser">Emulate Luaj's permissive parser</system:String>
     <system:String x:Key="UI_Encoding">Encoding</system:String>
@@ -275,7 +284,7 @@
     <system:String x:Key="UI_MappingFilePath">Mapping File Path</system:String>
     <system:String x:Key="UI_MappingGenerationCompression">Mapping Generation Compression</system:String>
     <system:String x:Key="UI_GenerateMapping">Generate Mapping</system:String>
-    <system:String x:Key="UI_SelectShippingExecutable">Select Unreal Engine shipping executable (.exe)</system:String>
+    <system:String x:Key="UI_SelectShippingExecutable">Select Unreal Engine executable or Android library</system:String>
     <system:String x:Key="UI_MappingFileWillBeAppliedImmediately">Mapping file will be applied immediately</system:String>
     <system:String x:Key="UI_MarginBetweenImages">Margin Between Images</system:String>
     <system:String x:Key="UI_MatchCase">Match Case</system:String>

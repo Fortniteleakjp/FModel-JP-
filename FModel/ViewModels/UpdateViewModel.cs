@@ -6,10 +6,11 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Data;
 using CUE4Parse.Utils;
+using FModel.Api;
+using FModel.Api.Models;
 using FModel.Framework;
 using FModel.Services;
 using FModel.Settings;
-using FModel.ViewModels.ApiEndpoints.Models;
 using FModel.ViewModels.Commands;
 using FModel.Views.Resources.Converters;
 
@@ -17,7 +18,7 @@ namespace FModel.ViewModels;
 
 public partial class UpdateViewModel : ViewModel
 {
-    private ApiEndpointViewModel _apiEndpointView => ApplicationService.ApiEndpointView;
+    private ApiClient _api => ApplicationService.Api;
 
     private RemindMeCommand _remindMeCommand;
     public RemindMeCommand RemindMeCommand => _remindMeCommand ??= new RemindMeCommand(this);
@@ -40,14 +41,14 @@ public partial class UpdateViewModel : ViewModel
     public async Task LoadAsync()
     {
         // 本家ではなく FModel-JP のリリースを見る。CI が積む資産名は "<version>-<sha>.zip"。
-        var release = await _apiEndpointView.GitHubApi.GetJpLatestReleaseAsync();
+        var release = await _api.GitHubApi.GetJpLatestReleaseAsync();
         var assets = release?.Assets?
             .Where(x => x.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(x => x.CreatedAt)
             .ToArray() ?? [];
 
         // 一番新しいビルドの sha を起点に履歴を引くことで、ビルド元のブランチ名に依存しない
-        var commits = await _apiEndpointView.GitHubApi.GetJpCommitHistoryAsync(assets.Length > 0 ? GetAssetSha(assets[0].Name) : null);
+        var commits = await _api.GitHubApi.GetJpCommitHistoryAsync(assets.Length > 0 ? GetAssetSha(assets[0].Name) : null);
         if (commits is { Length: > 0 })
             Commits.AddRange(commits);
 
@@ -104,7 +105,7 @@ public partial class UpdateViewModel : ViewModel
             {
                 try
                 {
-                    var author = await _apiEndpointView.GitHubApi.GetUserAsync(username);
+                    var author = await _api.GitHubApi.GetUserAsync(username);
                     if (author != null)
                         authorCache[username] = author;
                 }
@@ -172,7 +173,8 @@ public partial class UpdateViewModel : ViewModel
 
     public void DownloadLatest()
     {
-        Commits.FirstOrDefault(x => x.IsDownloadable && x.Asset.IsLatest)?.Download();
+        if (Commits.FirstOrDefault(x => x.IsDownloadable && x.Asset.IsLatest) is { } latest)
+            UpdateService.Download(latest);
     }
 
     [GeneratedRegex(@"Co-authored-by:\s*(.+?)\s*<(.+?)>", RegexOptions.IgnoreCase | RegexOptions.Multiline, "en-US")]

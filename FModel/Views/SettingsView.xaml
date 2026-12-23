@@ -125,7 +125,7 @@
 
                     <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource UI_ArchiveDirectory}" VerticalAlignment="Center" Margin="0 0 0 5" />
                     <TextBox Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="3" IsReadOnly="True" Text="{Binding GameDirectory, Source={x:Static local:Settings.UserSettings.Default}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0 0 0 5" />
-                    <Button Grid.Row="4" Grid.Column="6" Content="..." HorizontalAlignment="Right" Click="OnBrowseDirectories" Margin="0 0 0 5" />
+                    <Button Grid.Row="4" Grid.Column="6" Content="..." HorizontalAlignment="Right" Click="OnBrowseDirectories" ToolTip="{DynamicResource UI_BrowseGamePath}" Margin="0 0 0 5" />
 
                     <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource UI_UEVersions_2}" VerticalAlignment="Center" Margin="0 0 0 5" ToolTip="{DynamicResource UI_OverrideTheUEVersionToUse}" />
                     <controls:FilterableComboBox Grid.Row="5" Grid.Column="2" Grid.ColumnSpan="5" SelectedItem="{Binding SettingsView.SelectedUeGame, Mode=TwoWay}"

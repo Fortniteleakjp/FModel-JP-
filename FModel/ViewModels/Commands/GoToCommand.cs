@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using FModel.Framework;
 using FModel.Services;
 using FModel.Views.Resources.Controls;
@@ -25,42 +26,31 @@ public class GoToCommand(CustomDirectoriesViewModel contextViewModel) : ViewMode
     {
         _applicationView.SelectedLeftTabIndex = 1;
 
-        var current = _applicationView.CUE4Parse.AssetsFolder.Folders;
-        if (current.Count == 0)
+        var assetsFolder = _applicationView.CUE4Parse.AssetsFolder;
+        var folders = directory.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (folders.Length == 0 || assetsFolder.Folders.Count == 0)
             return null;
 
-        var folders = directory.Split('/', StringSplitOptions.RemoveEmptyEntries);
-
-        TreeItem result = null;
-        for (var i = 0; i < folders.Length; i++)
+        // Prefer the asset's exact root, but allow paths with different root casing
+        var roots = assetsFolder.Folders.Where(root => root.Header.Equals(folders[0], StringComparison.OrdinalIgnoreCase)).OrderByDescending(root => root.Header == folders[0]);
+        foreach (var root in roots)
         {
-            result = null;
-
-            foreach (var folder in current)
+            var result = root;
+            for (var i = 1; i < folders.Length && result != null; i++)
             {
-                if (!folder.Header.Equals(folders[i], i == 0 ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                    continue;
-
-                result = folder;
-                break;
+                result = result.Folders.FirstOrDefault(folder => folder.Header == folders[i]);
             }
 
             if (result == null)
-            {
-                Log.Warning("Go To: folder {Directory} was not found", directory);
-                FLogger.Append(ELog.Warning, () =>
-                    FLogger.Text($"Folder '{directory}' was not found in the loaded archives", Constants.WHITE, true));
-                return null;
-            }
+                continue;
 
-            current = result.Folders;
+            assetsFolder.Reveal(result);
+            return result;
         }
 
-        if (result != null)
-        {
-            _applicationView.CUE4Parse.AssetsFolder.Reveal(result);
-        }
-
-        return result;
+        Log.Warning("Go To: folder {Directory} was not found", directory);
+        FLogger.Append(ELog.Warning, () =>
+            FLogger.Text($"Folder '{directory}' was not found in the loaded archives", Constants.WHITE, true));
+        return null;
     }
 }

@@ -8,7 +8,7 @@ using AutoUpdaterDotNET;
 using FModel.Framework;
 using FModel.Services;
 using FModel.Services.ReleaseNotes;
-using FModel.ViewModels.ApiEndpoints.Models;
+using FModel.Api.Models;
 using Serilog;
 using MessageBox = AdonisUI.Controls.MessageBox;
 using MessageBoxButton = AdonisUI.Controls.MessageBoxButton;
@@ -150,7 +150,7 @@ public class ReleaseNotesViewModel : ViewModel
     {
         try
         {
-            var release = await ApplicationService.ApiEndpointView.GitHubApi.GetJpLatestReleaseAsync();
+            var release = await ApplicationService.Api.GitHubApi.GetJpLatestReleaseAsync();
             if (release?.Assets is not { Length: > 0 }) return;
 
             // 同じリリースに複数ビルドの zip が積まれるため、一番新しい zip を選ぶ

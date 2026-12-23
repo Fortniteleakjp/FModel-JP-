@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -46,8 +45,8 @@ public class ApplicationViewModel : ViewModel
         }
     }
 
-    private FStatus _status;
-    public FStatus Status
+    private StatusViewModel _status;
+    public StatusViewModel Status
     {
         get => _status;
         private init => SetProperty(ref _status, value);
@@ -117,7 +116,7 @@ public class ApplicationViewModel : ViewModel
 
     public ApplicationViewModel()
     {
-        Status = new FStatus();
+        Status = new StatusViewModel();
         _athenaQueueCount = AthenaExportQueue.Count;
         AthenaExportQueue.CountChanged += OnAthenaQueueCountChanged;
 #if DEBUG
@@ -211,8 +210,8 @@ public class ApplicationViewModel : ViewModel
     public DirectorySettings AvoidEmptyGameDirectory(bool bAlreadyLaunched)
     {
         var gameDirectory = UserSettings.Default.GameDirectory;
-        if (!bAlreadyLaunched && GameSelectorViewModel.IsGameDirectoryAvailable(gameDirectory) && UserSettings.Default.PerDirectory.TryGetValue(gameDirectory, out var currentDir))
-            return currentDir;
+        if (!bAlreadyLaunched && GameDiscoveryService.IsGameDirectoryAvailable(gameDirectory))
+            return UserSettings.Default.PerDirectory.TryGetValue(gameDirectory, out var currentDir) ? currentDir : new GameSelectorViewModel(gameDirectory).SelectedDirectory;
 
         Status.SetStatus(EStatusKind.Configuring);
         var gameLauncherViewModel = new GameSelectorViewModel(gameDirectory);
@@ -224,7 +223,6 @@ public class ApplicationViewModel : ViewModel
         if (!bAlreadyLaunched || UserSettings.Default.CurrentDir.Equals(gameLauncherViewModel.SelectedDirectory))
             return gameLauncherViewModel.SelectedDirectory;
 
-        // UserSettings.Save(); // ??? change key then change game, key saved correctly what?
         UserSettings.Default.CurrentDir = gameLauncherViewModel.SelectedDirectory;
         RestartWithWarning();
         return null;
@@ -262,47 +260,7 @@ public class ApplicationViewModel : ViewModel
     public void RestartWithWarning()
     {
         MessageBox.Show("It looks like you just changed something.\nFModel will restart to apply your changes.", "Uh oh, a restart is needed", MessageBoxButton.OK, MessageBoxImage.Warning);
-        Restart();
-    }
-
-    public void Restart()
-    {
-        // 新しいプロセスは起動直後に設定を読むので、終了時の保存を待たずにここで書いておく
-        // (待つと変更前の設定を読んだり、書き込み途中のファイルを読んで初期化されたりする)
-        UserSettings.Save();
-
-        var path = Path.GetFullPath(Environment.GetCommandLineArgs()[0]);
-        if (path.EndsWith(".dll"))
-        {
-            new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "dotnet",
-                    Arguments = $"\"{path}\"",
-                    UseShellExecute = false,
-                    RedirectStandardOutput = false,
-                    RedirectStandardError = false,
-                    CreateNoWindow = true
-                }
-            }.Start();
-        }
-        else if (path.EndsWith(".exe"))
-        {
-            new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = path,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = false,
-                    RedirectStandardError = false,
-                    CreateNoWindow = true
-                }
-            }.Start();
-        }
-
-        Application.Current.Shutdown();
+        ((App) Application.Current).Restart();
     }
 
     public async Task UpdateProvider(bool isLaunch)
@@ -358,7 +316,7 @@ public class ApplicationViewModel : ViewModel
 
         if (!vgmFileInfo.Exists || vgmFileInfo.LastWriteTimeUtc < DateTime.UtcNow.AddMonths(-4))
         {
-            await ApplicationService.ApiEndpointView.DownloadFileAsync("https://github.com/vgmstream/vgmstream/releases/latest/download/vgmstream-win.zip", vgmZipFilePath);
+            await ApplicationService.Api.DownloadFileAsync("https://github.com/vgmstream/vgmstream/releases/latest/download/vgmstream-win.zip", vgmZipFilePath);
             vgmFileInfo.Refresh();
 
             if (vgmFileInfo.Length > 0)

@@ -166,6 +166,15 @@
     <system:String x:Key="UI_DownloadLatestBuild">最新版をダウンロード</system:String>
     <system:String x:Key="UI_DragAmpDropFolderToQuickly">フォルダをドラッグ＆ドロップすると新しいゲームをすぐに設定できます</system:String>
     <system:String x:Key="UI_DropUsmapToImport">.usmap をドロップして読み込み</system:String>
+    <system:String x:Key="UI_DropFolder">フォルダをドロップしてゲームを追加</system:String>
+    <system:String x:Key="UI_DropFolderDescription">フォルダがゲームの選択画面に追加されます</system:String>
+    <system:String x:Key="UI_DropPackage">APK / XAPK をドロップしてゲームを追加</system:String>
+    <system:String x:Key="UI_DropPackageDescription">Android パッケージがゲームの選択画面に追加されます</system:String>
+    <system:String x:Key="UI_DropMapping">マッピングをドロップして読み込み</system:String>
+    <system:String x:Key="UI_DropMappingDescription">マッピングはすぐに適用されます</system:String>
+    <system:String x:Key="UI_BrowseGamePath">ゲームのフォルダ、または APK / XAPK を選択</system:String>
+    <system:String x:Key="UI_SelectGamePath">ゲームのフォルダを選択するか、Android パッケージを開く</system:String>
+    <system:String x:Key="UI_SelectFolder">フォルダを選択</system:String>
     <system:String x:Key="UI_ETA">残り時間</system:String>
     <system:String x:Key="UI_EmulateLuajSPermissiveParser">Luaj の寛容なパーサーを再現する</system:String>
     <system:String x:Key="UI_Encoding">エンコード</system:String>
@@ -275,7 +284,7 @@
     <system:String x:Key="UI_MappingFilePath">マッピングファイルのパス</system:String>
     <system:String x:Key="UI_MappingGenerationCompression">マッピング生成の圧縮形式</system:String>
     <system:String x:Key="UI_GenerateMapping">マッピングを生成</system:String>
-    <system:String x:Key="UI_SelectShippingExecutable">Unreal Engine のシッピング実行ファイル (.exe) を選択</system:String>
+    <system:String x:Key="UI_SelectShippingExecutable">Unreal Engine の実行ファイル、または Android ライブラリを選択</system:String>
     <system:String x:Key="UI_MappingFileWillBeAppliedImmediately">マッピングファイルは即座に適用されます</system:String>
     <system:String x:Key="UI_MarginBetweenImages">画像同士の余白</system:String>
     <system:String x:Key="UI_MatchCase">大文字と小文字を区別</system:String>

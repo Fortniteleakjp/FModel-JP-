@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using CUE4Parse.MappingsProvider.Usmap;
+using FModel.Services;
 using Serilog;
 
 namespace FModel.Framework;
@@ -48,7 +49,7 @@ public static class UefnMappingGenerator
             // bundled with FModel-JP (the release ZIP builds it from fnexportAPIv2), RowStructInferrer.exe next to it
             Path.Combine(AppContext.BaseDirectory, "MappingsGenerator", GeneratorName),
             Path.Combine(AppContext.BaseDirectory, GeneratorName),
-            Path.Combine(CacheManager.DataDirectory, GeneratorName)
+            Path.Combine(CacheService.DataDirectory, GeneratorName)
         ];
         foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
         {

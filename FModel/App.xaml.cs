@@ -1,20 +1,20 @@
-using AdonisUI.Controls;
-using Microsoft.Win32;
-using Serilog;
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
+using AdonisUI.Controls;
 using Editor;
-using FModel.Framework;
+using FModel.Api;
 using FModel.Services;
 using FModel.Settings;
 using FModel.ViewModels;
 using FModel.Views.Resources.Controls;
 using Newtonsoft.Json;
+using Serilog;
 using Serilog.Events;
 using Serilog.Sinks.SystemConsole.Themes;
 using MessageBox = AdonisUI.Controls.MessageBox;
@@ -29,6 +29,7 @@ namespace FModel;
 public partial class App
 {
     public string LogFilePath { get; private set; }
+    private ProcessStartInfo _restartInfo;
 
     [DllImport("kernel32.dll")]
     private static extern bool AttachConsole(int dwProcessId);
@@ -196,7 +197,7 @@ public partial class App
         if (createMe) Directory.CreateDirectory(UserSettings.Default.ExportsDirectory);
         Directory.CreateDirectory(UserSettings.Default.LogsDirectory);
         Directory.CreateDirectory(UserSettings.Default.MappingsDirectory);
-        CacheManager.EnsureDirectories();
+        CacheService.EnsureDirectories();
 
 #if DEBUG
         LogFilePath = Path.Combine(UserSettings.Default.LogsDirectory, $"FModel-Debug-Log-{DateTime.Now:yyyy-MM-dd}.log");
@@ -237,7 +238,7 @@ public partial class App
             .CreateLogger();
         CUE4Parse.CUE4ParseLog.UseLogger(Log.Logger);
 
-        CacheManager.MigrateLegacyFiles();
+        CacheService.MigrateLegacyFiles();
         Log.Information("Version {Version} ({CommitId})", Constants.APP_VERSION, Constants.APP_COMMIT_ID);
         Log.Information("{OS}", GetOperatingSystemProductName());
         Log.Information("{RuntimeVer}", RuntimeInformation.FrameworkDescription);
@@ -249,6 +250,23 @@ public partial class App
         static bool IsConversionLibrary(LogEvent e) =>
             e.Properties.TryGetValue("SourceContext", out var sc) &&
             sc.ToString().Contains("CUE4Parse_Conversion");
+    }
+
+    public void Restart()
+    {
+        var path = Path.GetFullPath(Environment.GetCommandLineArgs()[0]);
+        var isDll = path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
+        _restartInfo = new ProcessStartInfo
+        {
+            FileName = isDll ? "dotnet" : path,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+
+        if (isDll)
+            _restartInfo.ArgumentList.Add(path);
+
+        Shutdown();
     }
 
     private void AppExit(object sender, ExitEventArgs e)
@@ -265,6 +283,7 @@ public partial class App
 
         Log.Information("––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––––");
         Log.CloseAndFlush();
+        if (_restartInfo != null) Process.Start(_restartInfo);
         Environment.Exit(0);
     }
 
@@ -292,7 +311,7 @@ public partial class App
             if ((EErrorKind) messageBox.ButtonPressed.Id == EErrorKind.ResetSettings)
                 UserSettings.Delete();
 
-            ApplicationService.ApplicationView.Restart();
+            Restart();
         }
 
         e.Handled = true;
@@ -314,13 +333,5 @@ public partial class App
             productName = Environment.OSVersion.VersionString;
 
         return $"{productName} ({(Environment.Is64BitOperatingSystem ? "64" : "32")}-bit)";
-    }
-
-    public static string GetRegistryValue(string path, string name = null, RegistryHive root = RegistryHive.CurrentUser)
-    {
-        using var rk = RegistryKey.OpenBaseKey(root, RegistryView.Default).OpenSubKey(path);
-        if (rk != null)
-            return rk.GetValue(name, null) as string;
-        return string.Empty;
     }
 }

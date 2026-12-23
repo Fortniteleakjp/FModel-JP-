@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using FModel.Services;
-using FModel.ViewModels.ApiEndpoints.Models;
+using FModel.Api.Models;
 using FModel.Views.Resources.Controls;
 using FModel.Views.Resources.Controls.Diff;
 
@@ -30,7 +30,7 @@ public partial class CUE4ParseViewModel
 
         try
         {
-            var api = ApplicationService.ApiEndpointView.FljpApi;
+            var api = ApplicationService.Api.FljpApi;
             var builds = await api.ResolveBuildsAsync(LiveBuildVersion ?? CosmoImageService.GetVersion(), CancellationToken.None).ConfigureAwait(false);
             if (builds is not { } b)
                 return;
@@ -86,7 +86,7 @@ public partial class CUE4ParseViewModel
             return;
         }
 
-        var endpoint = ApplicationService.ApiEndpointView.FortniteApiCom;
+        var endpoint = ApplicationService.Api.FortniteApiCom;
         var version = await endpoint.GetPreviousVersionAsync(token).ConfigureAwait(false);
         if (version?.Id is null)
         {
@@ -156,7 +156,7 @@ public partial class CUE4ParseViewModel
         {
             // LIVE で読んだときはそのビルド、ローカルのインストールはその版 ("44.00") を比較先にする。
             // 比較元は API の "previous" に任せず、バージョン番号で一つ前のビルドを選ぶ
-            var api = ApplicationService.ApiEndpointView.FljpApi;
+            var api = ApplicationService.Api.FljpApi;
             var builds = await api.ResolveBuildsAsync(LiveBuildVersion ?? CosmoImageService.GetVersion(), token).ConfigureAwait(false);
             result = builds is { } b
                 ? await api.GetFileChangesAsync(apiPath, b.From, b.To, token).ConfigureAwait(false)

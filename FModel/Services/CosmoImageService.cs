@@ -131,7 +131,7 @@ public static partial class CosmoImageService
             if (!itemId.StartsWith("Bundle_", StringComparison.OrdinalIgnoreCase))
                 paths.AddRange(GetBackendTypes(itemId, displayAsset.Owner?.Provider).Select(type => LockerImagePath(version, type, itemId)));
 
-            var api = ApplicationService.ApiEndpointView.CosmoApi;
+            var api = ApplicationService.Api.CosmoApi;
             foreach (var path in paths)
             {
                 // 暗号化 pak のものは AES キー込みで、念のためキー無しも試す

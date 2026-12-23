@@ -11,6 +11,7 @@ using CUE4Parse.Compression;
 using CUE4Parse.UE4.IO;
 using CUE4Parse.UE4.Objects.Core.Misc;
 using CUE4Parse.UE4.VirtualFileSystem;
+using CUE4Parse.UE4.Versions;
 
 namespace FModel.ViewModels;
 
@@ -156,7 +157,7 @@ public partial class GameDirectoryViewModel : ViewModel
 
     public void Add(IAesVfsReader reader)
     {
-        if (!_hiddenArchives.IsMatch(reader.Name)) return;
+        if (reader.Game is not EGame.GAME_CinderCity && !_hiddenArchives.IsMatch(reader.Name)) return;
 
         var fileItem = new FileItem(reader);
         if (!_filesByReader.TryAdd(reader, fileItem))

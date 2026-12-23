@@ -173,7 +173,7 @@ public partial class GameInfoWindow : AdonisWindow
         var dialog = new OpenFileDialog
         {
             Title = "マッピングファイルを選択",
-            InitialDirectory = Directory.Exists(CacheManager.MappingsDirectory) ? CacheManager.MappingsDirectory : null,
+            InitialDirectory = Directory.Exists(CacheService.MappingsDirectory) ? CacheService.MappingsDirectory : null,
             Filter = "Mappings (*.usmap, *.jmap, *.jmap.gz)|*.usmap;*.jmap;*.jmap.gz|All Files (*.*)|*.*"
         };
         if (dialog.ShowDialog(this) != true) return;

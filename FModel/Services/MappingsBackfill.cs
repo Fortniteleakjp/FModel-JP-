@@ -52,7 +52,7 @@ public static partial class MappingsBackfill
         if (empty.Count == 0) return [];
 
         var currentFullPath = Path.GetFullPath(mappingsPath);
-        var candidates = new[] { Path.GetDirectoryName(currentFullPath), CacheManager.MappingsDirectory }
+        var candidates = new[] { Path.GetDirectoryName(currentFullPath), CacheService.MappingsDirectory }
             .Where(Directory.Exists)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .SelectMany(directory => new DirectoryInfo(directory).GetFiles("*.usmap"))

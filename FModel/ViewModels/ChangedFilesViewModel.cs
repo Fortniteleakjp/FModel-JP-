@@ -11,7 +11,7 @@ using CUE4Parse.FileProvider.Objects;
 using FModel.Extensions;
 using FModel.Framework;
 using FModel.Services;
-using FModel.ViewModels.ApiEndpoints.Models;
+using FModel.Api.Models;
 using FModel.Views.Resources.Controls;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -342,7 +342,7 @@ public class ChangedFilesViewModel : ViewModel
 
     private async Task<FljpChangeListResult> GetChangedFiles(IProgress<string> progress, CancellationToken token)
     {
-        var api = ApplicationService.ApiEndpointView.FljpApi;
+        var api = ApplicationService.Api.FljpApi;
         var builds = await api.ResolveBuildsAsync(_applicationView.CUE4Parse.LiveBuildVersion ?? CosmoImageService.GetVersion(), token).ConfigureAwait(false);
         if (builds is not { } b)
             return new FljpChangeListResult { Error = "this build is not archived by FLJP API" };
@@ -380,7 +380,7 @@ public class ChangedFilesViewModel : ViewModel
             if (item.Kind == "modified" && IsPackage(item.Path) && await LoadAssetDetail(item.Path, from, to, token))
                 return;
 
-            var result = await Task.Run(() => ApplicationService.ApiEndpointView.FljpApi.GetFileChangesAsync(item.Path, from, to, token), token);
+            var result = await Task.Run(() => ApplicationService.Api.FljpApi.GetFileChangesAsync(item.Path, from, to, token), token);
             token.ThrowIfCancellationRequested(); // 中断した通信は例外ではなく失敗として返ってくる
 
             if (!result.IsSuccess)
@@ -418,7 +418,7 @@ public class ChangedFilesViewModel : ViewModel
     /// <summary>両方のビルドの .locres を取り、追加・変更・削除された文字列を表示する。取れなかったときは false</summary>
     private async Task<bool> LoadLocresDetail(string path, string from, string to, CancellationToken token)
     {
-        var api = ApplicationService.ApiEndpointView.FljpApi;
+        var api = ApplicationService.Api.FljpApi;
         var results = await Task.WhenAll(
             Task.Run(() => api.GetLocresAsync(path, from, token), token),
             Task.Run(() => api.GetLocresAsync(path, to, token), token));
@@ -552,7 +552,7 @@ public class ChangedFilesViewModel : ViewModel
     /// <summary>両方のビルドのアセットの JSON を取り、エクスポートとプロパティごとの違いを表示する。取れないか違いが無ければ false</summary>
     private async Task<bool> LoadAssetDetail(string path, string from, string to, CancellationToken token)
     {
-        var api = ApplicationService.ApiEndpointView.FljpApi;
+        var api = ApplicationService.Api.FljpApi;
         var results = await Task.WhenAll(
             Task.Run(() => api.GetAssetJsonAsync(path, from, token), token),
             Task.Run(() => api.GetAssetJsonAsync(path, to, token), token));

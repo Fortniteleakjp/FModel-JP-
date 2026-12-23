@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -18,6 +18,7 @@ using FModel.Settings;
 using FModel.ViewModels;
 using FModel.Views;
 using FModel.Views.Resources.Controls;
+using FModel.Views.Resources.Controls.Explorer;
 using ICSharpCode.AvalonEdit.Editing;
 using FormsCursor = System.Windows.Forms.Cursor;
 using RectangleF = System.Drawing.RectangleF;
@@ -33,7 +34,7 @@ public partial class MainWindow
     public static MainWindow Instance => (MainWindow) Application.Current.MainWindow;
     private ThreadWorkerViewModel _threadWorkerView => ApplicationService.ThreadWorkerView;
     private ApplicationViewModel _applicationView => ApplicationService.ApplicationView;
-    private DiscordHandler _discordHandler => DiscordService.DiscordHandler;
+    private DiscordService _discordService => DiscordService.Instance;
     private readonly AssetExplorerPreviewResolver _previewResolver;
 
     public MainWindow()
@@ -130,14 +131,14 @@ public partial class MainWindow
         }
 
         _previewResolver.Dispose();
-        _discordHandler.Dispose();
+        _discordService.Dispose();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         var newOrUpdated = UserSettings.Default.ShowChangelog;
 #if !DEBUG
-        ApplicationService.ApiEndpointView.FModelApi.CheckForUpdates(true);
+        UpdateService.CheckForUpdates();
 #endif
 
         ShowReleaseNotesOnce();
@@ -182,7 +183,7 @@ public partial class MainWindow
             Task.Run(() =>
             {
                 if (UserSettings.Default.DiscordRpc == EDiscordRpc.Always)
-                    _discordHandler.Initialize(_applicationView.GameDisplayName);
+                    _discordService.Initialize(_applicationView.GameDisplayName);
             })
         ).ConfigureAwait(false);
 

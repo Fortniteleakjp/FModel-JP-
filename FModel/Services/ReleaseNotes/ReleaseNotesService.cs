@@ -61,7 +61,7 @@ public static class ReleaseNotesService
 
         try
         {
-            var releases = await ApplicationService.ApiEndpointView.GitHubApi.GetJpReleasesAsync().ConfigureAwait(false);
+            var releases = await ApplicationService.Api.GitHubApi.GetJpReleasesAsync().ConfigureAwait(false);
             foreach (var release in releases ?? [])
             {
                 if (release.Draft || string.IsNullOrEmpty(release.TagName)) continue;

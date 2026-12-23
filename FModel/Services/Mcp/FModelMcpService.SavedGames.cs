@@ -66,7 +66,7 @@ public sealed partial class FModelMcpService
     private static SavedGame[] ReadSavedGames()
     {
         var current = UserSettings.Default.CurrentDir.GameDirectory;
-        var cache = CacheManager.MappingsDirectory;
+        var cache = CacheService.MappingsDirectory;
         // 同じフォルダが大文字小文字や区切り文字違いで何度も保存されていることがあるので、正規化して 1 つにする
         // (今開いているゲームの登録を優先)
         var directories = McpPathPolicy.KnownGameDirectories()
