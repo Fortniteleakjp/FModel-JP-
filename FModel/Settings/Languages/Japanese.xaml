@@ -255,7 +255,7 @@
     <system:String x:Key="UI_InOrderToDecipherArchivesInformation">アーカイブの内容を解読するには、多くの場合 AES キーが必要です。ここで静的・動的アーカイブ用のキーを設定できます。使用するキーが分からない場合は検索してみてください。キーは &quot;0x&quot; で始まり、その後に64文字が続きます。</system:String>
     <system:String x:Key="UI_InQueue">待機中</system:String>
     <system:String x:Key="UI_IncludedInArchive">アーカイブに含まれる</system:String>
-    <system:String x:Key="UI_Instruction">命令</system:String>
+    <system:String x:Key="UI_Instruction">説明</system:String>
     <system:String x:Key="UI_InterfaceLanguage">表示言語</system:String>
     <system:String x:Key="UI_IsEncrypted">暗号化されている</system:String>
     <system:String x:Key="UI_ItIsNotRecommendedForWorld">レベル内のすべてのメッシュに適用されて積み重なるため、ワールドのエクスポートには推奨されません。</system:String>
