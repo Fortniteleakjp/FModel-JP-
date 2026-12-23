@@ -62,6 +62,7 @@ public partial class CUE4ParseViewModel
     /// Compares the local (current) state of <paramref name="assetPath"/> against the same asset in the previously
     /// shipped build, fetched from api.fortniteapi.com. Local content is shown on the right, the API one on the left.
     /// FLJP API の changes/file で比較できればそれを使い、できなければ api.fortniteapi.com の書き出しと比べる。
+    /// エラーとして出すのは、どちらからも答えが得られなかったときだけ。
     /// </summary>
     public async Task ShowApiAssetDiff(string assetPath, CancellationToken token = default)
     {
@@ -76,55 +77,46 @@ public partial class CUE4ParseViewModel
         var extension = Path.GetExtension(apiPath).TrimStart('.');
 
         // まず FLJP API の changes/file で一つ前のビルドとの差分を取る。取れなかったときだけ従来の比較に回す
-        var (isShown, isNewFile) = await TryShowFljpFileDiff(apiPath, extension, token).ConfigureAwait(false);
+        var (isShown, fljpError) = await TryShowFljpFileDiff(apiPath, extension, token).ConfigureAwait(false);
         if (isShown)
             return;
+
+        var fileName = Path.GetFileName(apiPath);
         if (!_apiDiffableExtensions.Contains(extension))
         {
-            FLogger.Append(ELog.Warning, () =>
-                FLogger.Text($"The API can only export packages, '{extension}' is not supported.", Constants.WHITE, true));
+            LogFallbackFailure($"fortniteapi.com can only export packages, '{extension}' is not supported");
             return;
         }
 
         var endpoint = ApplicationService.Api.FortniteApiCom;
-        var version = await endpoint.GetPreviousVersionAsync(token).ConfigureAwait(false);
-        if (version?.Id is null)
+        var (version, versionError) = await endpoint.GetPreviousVersionAsync(token).ConfigureAwait(false);
+        if (version is null)
         {
-            FLogger.Append(ELog.Error, () =>
-                FLogger.Text("Could not resolve the previous Fortnite version from the API.", Constants.WHITE, true));
+            LogFallbackFailure($"fortniteapi.com returned an error ({versionError})");
             return;
         }
 
         var result = await endpoint.GetExportAsync(apiPath, version.Id, token).ConfigureAwait(false);
-        if (!result.IsSuccess && !result.IsNotFound)
+        if (!result.IsSuccess)
         {
-            FLogger.Append(ELog.Error, () =>
-                FLogger.Text($"Version {version.Id} export failed for {Path.GetFileName(apiPath)}: {result.Error}", Constants.WHITE, true));
+            // a 404 only means that this build, which may be older than the previous one, has nothing to compare with
+            LogFallbackFailure(result.IsNotFound
+                ? $"version {version.Id} of fortniteapi.com does not have {fileName}"
+                : $"fortniteapi.com returned an error for {fileName} ({result.Error})");
             return;
         }
 
-        // a 404 is only worth showing as "everything was added" when FLJP API says the file is new. otherwise it only means
-        // that this build, which may be older than the previous one, has nothing to compare with
-        if (result.IsNotFound && !isNewFile)
+        if (fljpError != null)
         {
-            FLogger.Append(ELog.Warning, () =>
-                FLogger.Text($"{Path.GetFileName(apiPath)} could not be compared, version {version.Id} of api.fortniteapi.com does not have it", Constants.WHITE, true));
-            return;
+            FLogger.Append(ELog.Information, () =>
+                FLogger.Text($"{fileName} was compared with fortniteapi.com, FLJP API could not do it ({fljpError})", Constants.WHITE, true));
         }
 
-        var left = result.IsSuccess ? SplitIntoChunks(result.Json) : [];
-
+        var left = SplitIntoChunks(result.Json);
         var localFile = TryGetFileByPathOrName(Provider.Files, assetPath);
-        if (localFile is null && left.Count == 0)
-        {
-            FLogger.Append(ELog.Warning, () =>
-                FLogger.Text($"{Path.GetFileName(apiPath)} exists neither locally nor in version {version.Id}.", Constants.WHITE, true));
-            return;
-        }
-
         List<string> right = localFile != null ? SplitIntoChunks(ExtractTextForDiff(Provider, localFile)) : [];
 
-        var titleExtra = $"{Path.GetFileName(apiPath)} ({version.Id} → local)";
+        var titleExtra = $"{fileName} ({version.Id} → local)";
 
         await Application.Current.Dispatcher.Invoke(async () =>
         {
@@ -142,14 +134,25 @@ public partial class CUE4ParseViewModel
 
             SetDiffTabContent(titleExtra, diffContent);
         });
+        return;
+
+        // FLJP API が答えていれば情報として、どちらもだめだったときだけエラーとして出す
+        void LogFallbackFailure(string reason)
+        {
+            if (fljpError is null)
+                FLogger.Append(ELog.Information, () => FLogger.Text(reason, Constants.WHITE, true));
+            else
+                FLogger.Append(ELog.Error, () => FLogger.Text($"Could not compare {fileName}: FLJP API: {fljpError} / {reason}", Constants.WHITE, true));
+        }
     }
 
     /// <summary>
     /// FLJP API の changes/file で、一つ前のビルドから <paramref name="apiPath"/> がどう変わったかを表示する。
     /// API は変わった箇所 (hunk) しか返さないので、その範囲だけを左右に並べる。
-    /// 表示できなかったときは IsShown が false（呼び出し元が従来の比較に回す）。新しく追加されたファイルなら IsNewFile が true。
+    /// 新しく追加されたファイルは比べる相手が無いので、ローカルの内容をすべて追加として表示する。
+    /// 表示できなかったときは IsShown が false（呼び出し元が従来の比較に回す）。API が答えられなかったときは、その理由が Error に入る。
     /// </summary>
-    private async Task<(bool IsShown, bool IsNewFile)> TryShowFljpFileDiff(string apiPath, string extension, CancellationToken token)
+    private async Task<(bool IsShown, string Error)> TryShowFljpFileDiff(string apiPath, string extension, CancellationToken token)
     {
         FljpFileChangesResult result;
         try
@@ -173,11 +176,7 @@ public partial class CUE4ParseViewModel
 
         var fileName = Path.GetFileName(apiPath);
         if (!result.IsSuccess)
-        {
-            FLogger.Append(ELog.Warning, () =>
-                FLogger.Text($"FLJP API could not compare {fileName}, using api.fortniteapi.com instead ({result.Error})", Constants.WHITE, true));
-            return (false, false);
-        }
+            return (false, result.Error);
 
         var changes = result.Changes;
         var titleExtra = $"{fileName} ({ShortBuildName(changes.From)} → {ShortBuildName(changes.To)})";
@@ -187,13 +186,19 @@ public partial class CUE4ParseViewModel
             case "added":
             case "removed":
             case "binary":
-                // 行の差分が無いもの。サーバーの説明をログに出し、中身は従来の比較で見せる
+                // 行の差分が無いもの。サーバーの説明をログに出し、追加されたファイル以外の中身は従来の比較で見せる
                 FLogger.Append(ELog.Information, () =>
                     FLogger.Text($"FLJP API: {fileName} is {changes.Change} ({changes.Message})", Constants.WHITE, true));
-                return (false, changes.Change == "added");
+                if (changes.Change != "added" || TryGetFileByPathOrName(Provider.Files, apiPath) is not { } localFile)
+                    return (false, null);
+
+                var localImage = LoadTabImageForDiff(Provider, localFile);
+                await Application.Current.Dispatcher.Invoke(async () =>
+                    SetDiffTabContent(titleExtra, await CreateDiffViewer(null, localFile, null, localImage, extension)));
+                return (true, null);
             case "unchanged":
                 Application.Current.Dispatcher.Invoke(() => SetDiffTabContent(titleExtra, new SameDataMessage()));
-                return (true, false);
+                return (true, null);
         }
 
         if (changes.Truncated)
@@ -212,7 +217,7 @@ public partial class CUE4ParseViewModel
             await viewer.Initialize();
             SetDiffTabContent(titleExtra, viewer);
         });
-        return (true, false);
+        return (true, null);
     }
 
     /// <summary>

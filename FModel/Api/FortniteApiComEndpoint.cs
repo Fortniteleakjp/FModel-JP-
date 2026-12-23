@@ -25,7 +25,7 @@ public class FortniteApiComEndpoint : AbstractApiProvider
 
     public FortniteApiComEndpoint(RestClient client) : base(client) { }
 
-    public async Task<ApiComVersion[]> GetVersionsAsync(CancellationToken token)
+    public async Task<(ApiComVersion[] Versions, string Error)> GetVersionsAsync(CancellationToken token)
     {
         var request = new FRestRequest($"{_BASE_URL}/versions")
         {
@@ -33,25 +33,35 @@ public class FortniteApiComEndpoint : AbstractApiProvider
         };
         var response = await _client.ExecuteAsync<ApiComVersion[]>(request, token).ConfigureAwait(false);
         Log.Information("[{Method}] [{Status}({StatusCode})] '{Resource}'", request.Method, response.StatusDescription, (int) response.StatusCode, response.ResponseUri?.OriginalString);
-        return response.Data;
+        return response.IsSuccessful && response.Data is { Length: > 0 }
+            ? (response.Data, null)
+            : (null, response.IsSuccessful ? "no versions" : DescribeFailure(response));
     }
 
     /// <summary>
     /// Version the current build is compared against: the one tagged <c>previous</c>, or the second most recent one.
+    /// Error says why there is none.
     /// </summary>
-    public async Task<ApiComVersion> GetPreviousVersionAsync(CancellationToken token)
+    public async Task<(ApiComVersion Version, string Error)> GetPreviousVersionAsync(CancellationToken token)
     {
-        _versions ??= await GetVersionsAsync(token).ConfigureAwait(false);
-        if (_versions is not { Length: > 0 })
-            return null;
+        if (_versions is null)
+        {
+            (_versions, var error) = await GetVersionsAsync(token).ConfigureAwait(false);
+            if (_versions is null)
+                return (null, error);
+        }
 
         // 一つ前のビルドは読み込みが止まっている (HIBERNATING) ことが多いが、書き出しはできる。
         // 状態で絞ると previous が外れて最新 (latest) を「一つ前」として返してしまうので、状態は見ない
         var known = _versions.Where(v => !string.IsNullOrEmpty(v.Id)).ToArray();
-        return known.FirstOrDefault(v => v.IsPrevious) ??
-               known.FirstOrDefault(v => !v.IsLatest && v.IsReady) ??
-               known.FirstOrDefault(v => !v.IsLatest);
+        var previous = known.FirstOrDefault(v => v.IsPrevious) ??
+                       known.FirstOrDefault(v => !v.IsLatest && v.IsReady) ??
+                       known.FirstOrDefault(v => !v.IsLatest);
+        return (previous, previous is null ? "no previous version" : null);
     }
+
+    private static string DescribeFailure(RestResponse response)
+        => response.StatusCode == 0 ? response.ErrorMessage ?? "no response" : $"{(int) response.StatusCode} {response.StatusDescription}";
 
     /// <summary>
     /// Exports <paramref name="path"/> as it was in <paramref name="version"/> and returns its json the same way
@@ -71,7 +81,7 @@ public class FortniteApiComEndpoint : AbstractApiProvider
         Log.Information("[{Method}] [{Status}({StatusCode})] '{Resource}'", request.Method, response.StatusDescription, (int) response.StatusCode, response.ResponseUri?.OriginalString);
 
         if (string.IsNullOrWhiteSpace(response.Content))
-            return new ApiComExportResult { StatusCode = (int) response.StatusCode, Error = response.ErrorMessage ?? $"{(int) response.StatusCode} {response.StatusDescription}" };
+            return new ApiComExportResult { StatusCode = (int) response.StatusCode, Error = DescribeFailure(response) };
 
         try
         {

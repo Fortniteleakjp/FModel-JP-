@@ -222,6 +222,13 @@
         {
           "type": "Fixed",
           "text": {
+            "en": "\"Compare with the previous version\" failed for newly added files, and logged an error, while api.fortniteapi.com was down even though FLJP API had answered. New files are now shown right away, images included, and an error is only logged when neither API could answer.",
+            "ja": "「一つ前のバージョンと比較」で、FLJP API から答えを得られていても、api.fortniteapi.com が止まっていると、新しく追加されたファイルを表示できずエラーになる問題を修正しました。追加されたファイルはすぐに（画像は画像で）表示し、エラーはどちらの API からも答えを得られなかったときだけ出します。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
             "en": "From upstream FModel: names in assets saved by older editors (UE 4.2x) were misread when the game is set to UE5.8 or later, and the 3D viewer kept loading a level that streams a level already open above it.",
             "ja": "本家の修正: UE5.8 以降のゲームとして読み込んだとき、古いエディターで保存されたアセット（UE 4.2x）の名前を正しく読めない問題と、3D ビューアで、上の階層ですでに開いているレベルをストリーミングするレベルがあると、同じレベルを読み込み続ける問題を修正しました。"
           }
