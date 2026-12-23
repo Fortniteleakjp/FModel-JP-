@@ -117,6 +117,13 @@
         {
           "type": "Changed",
           "text": {
+            "en": "FModel-JP now has its own application icon: an F with the red sun of the Japanese flag.",
+            "ja": "アプリのアイコンを、本家 FModel と見分けられる FModel-JP 専用のもの（F と日の丸）にしました。"
+          }
+        },
+        {
+          "type": "Changed",
+          "text": {
             "en": "The Reference Viewer looks and works like the one in Unreal Engine: referencers spread to the left and dependencies to the right of the asset at the same time, each with its own depth, and a breadth limit gathers the rest into a \"+ N more\" node. Nodes have a header in the color of the asset type and a thumbnail, hard references are drawn in white (gray on the White theme) and soft references in pink. The panel in the top left also searches nodes by name, filters by asset type and shows or hides hard and soft references. Double-clicking a node redraws the graph around that asset, and Back/Forward (mouse buttons, Alt+Left/Right) and the path box move between assets. Zoom uses the same steps as Unreal and the whole graph is fitted when it opens. Also, the widget designer reuses the window that is already open. Referencers are found much faster: the index of pak packages (about 200,000 UEFN packages in Fortnite) reads only the imports of each .uasset and is saved in the cache (.data/ReferenceIndex), so the first search goes from tens of seconds or minutes to about 2 seconds while the same files are loaded. MCP referencer searches get the same speed-up.",
             "ja": "参照ビューアを Unreal Engine の参照ビューアと同じ見た目と仕組みにしました。対象のアセットを中心に、参照元を左・依存関係を右へ同時に広げ、それぞれの深さと幅制限（超えたぶんは「残り N 件」にまとめる）を指定できます。ノードはアセットの種類の色のヘッダーとサムネイルで描き、線はハード参照が白（ホワイトのテーマでは灰色）・ソフト参照がピンクです。左上のパネルでは、名前での検索、アセットの種類での絞り込み、ハード参照・ソフト参照の表示の切り替えもできます。ダブルクリックでそのアセットを中心に描き直し、戻る／進む（マウスのボタン・Alt+←/→）やパス欄への入力でも移動できます。ズームは Unreal と同じ段階で、開いたときは全体が収まるように表示します。ウィジェットデザイナーは、すでに開いているウィンドウを使って表示します。参照ビューアの「参照元」が速くなりました。pak のパッケージ（Fortnite では UEFN の約 20 万個）の索引は .uasset の import だけを読んで作り、キャッシュ（.data/ReferenceIndex）に保存するため、同じファイルを読み込んでいる間は最初の検索が数十秒〜数分から 2 秒ほどになります。MCP の参照元の検索も同じく速くなります。"
           }
