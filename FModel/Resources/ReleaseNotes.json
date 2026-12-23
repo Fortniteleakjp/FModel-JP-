@@ -54,6 +54,13 @@
         {
           "type": "Added",
           "text": {
+            "en": "From upstream FModel: APK and XAPK files can be opened directly as a game, by picking them in the game selection dialog or by dropping them on the window. Mappings can be generated from Android (ARM64) games too. Cinder City's own archives can be read.",
+            "ja": "本家 FModel の新機能を取り込みました：APK / XAPK をゲームとして直接開けます（ゲームの選択ダイアログで選ぶか、ウインドウにドロップします）。Android（ARM64）のゲームからもマッピングを生成できます。Cinder City 独自のアーカイブを読み込めます。"
+          }
+        },
+        {
+          "type": "Added",
+          "text": {
             "en": "Audio player: WEM (Wwise PCM, IMA ADPCM and Opus), Ogg Opus (.opus) and MS ADPCM / IMA ADPCM WAV files are decoded inside FModel, so they play without vgmstream. Wwise Vorbis and other formats still use vgmstream.",
             "ja": "オーディオプレイヤー: WEM（Wwise の PCM・IMA ADPCM・Opus）、Ogg Opus（.opus）、MS ADPCM / IMA ADPCM の WAV を FModel の中でデコードするようにしました。vgmstream が無くても再生できます。Wwise Vorbis などは、これまでどおり vgmstream を使います。"
           }
@@ -150,6 +157,13 @@
           }
         },
         {
+          "type": "Changed",
+          "text": {
+            "en": "From upstream FModel: Silver Palace, PUBG: New State and PUBG MOBILE (new encryption keys) updates. Fortnite [LIVE] loads without the UEFN archives when the UEFN manifest can't be found. The dedicated eFootball support was removed upstream.",
+            "ja": "本家の変更: Silver Palace、PUBG: New State、PUBG MOBILE（新しい暗号化キー）の対応を更新しました。UEFN のマニフェストが見つからないときも、UEFN のアーカイブを除いて Fortnite [LIVE] を読み込みます。eFootball 専用の対応は、本家に合わせてなくなりました。"
+          }
+        },
+        {
           "type": "Fixed",
           "text": {
             "en": "Fortnite mapping generation could not find the generator bundled in the MappingsGenerator folder of the ZIP. Nothing else has to be installed with the ZIP; the generator (fnexportAPIv2's UEFNStaticMappingsGenerator.exe and RowStructInferrer.exe) isn't included when only FModel.exe is downloaded.",
@@ -217,6 +231,13 @@
           "text": {
             "en": "From upstream FModel: the 3D viewer didn't open on PCs without the Segoe UI fonts, meshes with only disabled sections were skipped by previews and thumbnails, and Century: Age of Ashes could be decrypted incorrectly.",
             "ja": "本家の修正: 3D ビューアが Segoe UI のフォントが入っていない PC で開けない問題、無効なセクションしかないメッシュがプレビューとサムネイルで飛ばされる問題、Century: Age of Ashes で復号の結果が正しくならないことがある問題を修正しました。"
+          }
+        },
+        {
+          "type": "Fixed",
+          "text": {
+            "en": "From upstream FModel: attribute curves of animations and bone names of control rigs were missing in recent Fortnite builds, animations older than UE 4.12 and grooms of UE5.3 and UE5.8 were misread, and Go To couldn't reach folders when two root folders only differ in casing.",
+            "ja": "本家の修正: 最近の Fortnite で、アニメーションの属性カーブとコントロールリグのボーン名が抜ける問題、UE 4.12 より前のアニメーションと、UE5.3・UE5.8 の Groom を正しく読めない問題、大文字・小文字だけが違う最上位のフォルダーがあると、フォルダーへの移動に失敗することがある問題を修正しました。"
           }
         },
         {
