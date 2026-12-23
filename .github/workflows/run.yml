@@ -62,7 +62,16 @@ jobs:
 
       # Fortnite のマッピング生成は、保護されたクライアント exe の代わりに UEFN のモジュールを読む fnexportAPIv2 の
       # UEFNStaticMappingsGenerator を使う。fnexportAPIv2 が無い利用者でも使えるよう、ここでビルドして ZIP に同梱する。
-      # FModel-JP の Directory.Build.props を拾わないよう、作業フォルダの外 (RUNNER_TEMP) で clone してビルドする。
+      # 非公開のリポジトリなので、読み取り専用のデプロイキーで取得する。
+      - name: Checkout fnexportAPIv2
+        uses: actions/checkout@v6
+        with:
+          repository: Fortniteleakjp/fnexportAPIv2
+          ssh-key: ${{ secrets.FNEXPORT_DEPLOY_KEY }}
+          persist-credentials: false
+          path: fnexportAPIv2
+
+      # FModel-JP の Directory.Build.props を拾わないよう、作業フォルダの外 (RUNNER_TEMP) に移してビルドする。
       - name: Build Mapping Generator (fnexportAPIv2)
         id: mapping_generator
         shell: pwsh
@@ -72,8 +81,7 @@ jobs:
           $source = Join-Path $env:RUNNER_TEMP "fnexportAPIv2"
           $output = Join-Path $env:RUNNER_TEMP "MappingsGenerator"
           if (Test-Path $source) { Remove-Item $source -Recurse -Force }
-          git clone --depth 1 https://github.com/Fortniteleakjp/fnexportAPIv2.git $source
-          if ($LASTEXITCODE -ne 0) { throw "Failed to clone fnexportAPIv2." }
+          Move-Item "./fnexportAPIv2" $source
           $commit = (git -C $source rev-parse HEAD).Trim()
 
           cmd /c "call `"$source\MappingsGenerator\build.bat`" `"$output`""
