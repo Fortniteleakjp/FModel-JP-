@@ -281,3 +281,13 @@ jobs:
       - name: Update Download Url
         run: |
           python Update_DownloadUrl.py "${{ github.sha }}" "${{ steps.package_version.outputs.version }}" "${{ steps.release_assets.outputs.download_url }}"
+
+      # Release と更新 API の両方が終わってから知らせる。投稿に失敗しても、リリース自体は成功のままにする
+      - name: Post Release Notes to Discord
+        continue-on-error: true
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: '1585325072686780546' # アップデート
+          PYTHONUTF8: '1'
+        run: |
+          python .github/scripts/post_release_to_discord.py "${{ steps.package_version.outputs.version }}" "${{ steps.release_assets.outputs.download_url }}"
